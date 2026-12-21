@@ -15,10 +15,7 @@
 #include "ui/waveform_widget.h"
 #include "ui/video_panel.h"
 #include "ui/collapsible_panel.h"
-#include "ui/channel_bandpass_controls.h"
-#include "ui/eeg_separation_workspace.h"
 #include "ui/device_workspace.h"
-#include "controller/live_ica_controller.h"
 
 #include <QActionGroup>
 #include <QCheckBox>
@@ -37,7 +34,6 @@
 #include <QStackedWidget>
 #include <QSpinBox>
 #include <QTabWidget>
-#include <QTabBar>
 #include "ui/control_bar.h"
 #include <QSplitter>
 #include <QVector>
@@ -48,6 +44,11 @@
 #include <functional>
 
 namespace bf {
+
+class FloatingParameterPanel;
+class ExportSettingsWidget;
+class IcaWorkspaceLauncher;
+class AppWordmark;
 
 class AnalysisPanel;
 
@@ -92,13 +93,14 @@ private:
     void buildFixedWorkspace();
     void updateSignalWorkspaceLayout();
     QSplitter* signalWorkspaceSplitter_ = nullptr;
+    QSplitter* signalToolColumn_ = nullptr;
     QWidget* signalPage_ = nullptr;
     QSplitter* signalAnalysisPane_ = nullptr;
     QTabWidget* compactSignalTabs_ = nullptr;
     bool compactSignalLayout_ = false;
-    void switchWorkspace(int index);
-    void resetSeparationForBrowserSource();
     void buildViewMenu();
+    IcaWorkspaceLauncher* icaLauncher_ = nullptr;
+    void updateAnalysisSidebar();
     void buildThemeMenu();
     void applyTheme(bool dark);
     void refreshPersistentStatus();
@@ -110,27 +112,12 @@ private:
     const WaveformSlice& activeRawSignal() const;
     void refreshLiveSignal(double start,double end,bool frozen,int channel,double seconds);
     void displayLiveSignal();
-    void prepareSeparationSnapshot();
-    void prepareDeviceSeparationSnapshot(const QString& stream);
-    void writeSeparationSnapshot(const WaveformSlice& raw, const QString& name = {});
-    LiveIcaController* liveIcaController_ = nullptr;
-    QTimer* separationCollectTimer_ = nullptr;
-    QElapsedTimer separationCollectClock_;
-    QString separationCollectStream_, separationCollectSource_;
-    bool separationCollecting_ = false;
-    ExportController* separationSnapshotExporter_ = nullptr;
-    quint64 separationSnapshotRequest_ = 0;
-    quint64 separationSnapshotExportRequest_ = 0;
-    QString separationSnapshotDeviceSource_;
-    QString snapshotDirectory_;
-    bool preparingSeparation_ = false;
-    QString analysisInputSummaryText() const;
     QString processingDescription() const;
     WaveformSlice selectedWaveform();
-    QString processingError_;
     QString currentModeKey() const;
     void buildFileMenu();
     void buildDeviceMenu();
+    void buildToolsMenu();
     void buildLanguageMenu();
     void buildBrowserControls();
     void buildProcessingControls();
@@ -145,7 +132,7 @@ private:
     void resetBrowserChannelSelections();
     void setFileViewport(double start, double seconds);
     void chooseVideo();
-    void buildVideoDock();
+    void buildVideoDock(QMainWindow* host);
     void buildRecordControls();
     void toggleRecording();
     void exportSegment();
@@ -166,7 +153,7 @@ private:
     void applyProcessingAndDisplay();
     void rebuildChannelControls();
     void buildPlaybackControls();
-    void buildMarkerDock();
+    void buildMarkerPage();
     void refreshPlaybackControls();
     void refreshMarkerControls();
     void togglePlayback();
@@ -178,9 +165,8 @@ private:
     void onProcessingUiChanged();
     // Write the current global bandpass as a per-channel override on every
     // currently visible channel.
-    void applyBandpassToSelectedChannels();
     // Remove all per-channel bandpass overrides.
-    void clearPerChannelBandpassOverrides();
+    QStringList channelRowNames() const;
     QString channelCheckSummary() const;
     QString visibleDisplayChannelSummary() const;
     int channelCount() const;
@@ -188,10 +174,6 @@ private:
     VersionInfo version_;
     QString repoRoot_;
     I18nService* i18n_ = nullptr;
-    QStackedWidget* workspaceStack_ = nullptr;
-    QTabBar* workspaceNavigation_ = nullptr;
-    EegSeparationController* separationController_ = nullptr;
-    EegSeparationWorkspace* separationWorkspace_ = nullptr;
     AcquisitionController* acquisitionController_ = nullptr;
     DeviceWorkspace* deviceWorkspace_ = nullptr;
     QDialog* deviceDialog_ = nullptr;
@@ -200,10 +182,9 @@ private:
     QPushButton* deviceStatusButton_ = nullptr;
     bool deviceShutdownPending_ = false;
     bool deviceShutdownApproved_ = false;
-    QAction* separationAction_ = nullptr;
-    bool separationResetPending_ = false;
     QStackedWidget* centralStack_ = nullptr;
     QWidget* emptyPage_ = nullptr;
+    AppWordmark* welcomeWordmark_ = nullptr;
     QLabel* centralLabel_ = nullptr;
     QPushButton* openButton_ = nullptr;
     WaveformWidget* waveformWidget_ = nullptr;
@@ -213,7 +194,6 @@ private:
     QAction* deviceOpenLogsAction_ = nullptr;
     std::function<bool(const QString&)> logLocationHandler_;
     QAction* openAction_ = nullptr;
-    QAction* openTeachingAction_ = nullptr;
     bool fileMenuLoading_ = false;
     QAction* openVideoAction_ = nullptr;
     QAction* quitAction_ = nullptr;
@@ -224,7 +204,6 @@ private:
     QAction* lightThemeAction_ = nullptr;
     QAction* darkThemeAction_ = nullptr;
     QAction* toggleChannelsAction_ = nullptr;
-    QAction* toggleMarkersAction_ = nullptr;
     QAction* toggleAnalysisAction_ = nullptr;
     QAction* toggleVideoAction_ = nullptr;
     QLabel* statusFileLabel_ = nullptr;
@@ -235,14 +214,10 @@ private:
     QActionGroup* languageGroup_ = nullptr;
     QVector<QAction*> languageActions_;
     ControlBar* playbackToolbar_ = nullptr;
-    QWidget* filterToolbar_ = nullptr;
     QWidget* playbackBar_ = nullptr;
+    FloatingParameterPanel* parameterPanel_ = nullptr;
     QWidget* progressRow_ = nullptr;
-    CollapsiblePanel* filterPanel_ = nullptr;
-    CollapsiblePanel* channelFilterPanel_ = nullptr;
-    QLabel* waveformTitle_ = nullptr;
-    QTabWidget* parameterTabs_ = nullptr;
-    QSplitter* signalSplitter_ = nullptr;
+    QAction* waveformPreviewAction_ = nullptr;
     ControlBar* browserToolbar_ = nullptr;
     QLabel* waveformDataLabel_ = nullptr;
     QComboBox* waveformDataCombo_ = nullptr;
@@ -256,19 +231,9 @@ private:
     QCheckBox* autoAmplitudeCheck_ = nullptr;
     QLabel* amplitudeLabel_ = nullptr;
     QDoubleSpinBox* amplitudeSpin_ = nullptr;
-    QLabel* firstChannelLabel_ = nullptr;
-    QSpinBox* firstChannelSpin_ = nullptr;
     QDockWidget* channelDock_ = nullptr;
-    CollapsiblePanel* channelPanel_ = nullptr;
     QAction* playAction_ = nullptr;
     EegPlaybackPanel* playbackPanel_ = nullptr;
-    QScrollArea* channelScroll_ = nullptr;
-    QWidget* channelListWidget_ = nullptr;
-    QVBoxLayout* channelListLayout_ = nullptr;
-    QVector<QCheckBox*> channelChecks_;
-    QStringList channelControlNames_;
-    ChannelBandpassControls* channelBandpassControls_ = nullptr;
-    QDockWidget* markerDock_ = nullptr;
     QTableWidget* markerTable_ = nullptr;
     CollapsiblePanel* markerPanel_ = nullptr;
     QPushButton* deleteMarkerButton_ = nullptr;
@@ -280,6 +245,7 @@ private:
     QAction* exportSegmentAction_ = nullptr;
     RecordController* recordController_ = nullptr;
     ExportController* exportController_ = nullptr;
+    ExportSettingsWidget* exportSettings_ = nullptr;
     RecordSummary lastRecordSummary_;
     SidecarExportResult lastExportResult_;
     bool exportRunning_ = false;

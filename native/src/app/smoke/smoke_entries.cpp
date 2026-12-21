@@ -2,8 +2,6 @@
 
 #include "app/smoke/unified_signal_smoke.h"
 #include <QFileDialog>
-#include "app/smoke/live_ica_smoke.h"
-#include "app/smoke/simulator_ica_smoke.h"
 #include "controller/file_open_controller.h"
 #include "controller/export_controller.h"
 #include "app/smoke/export_data_modes_smoke.h"
@@ -34,6 +32,9 @@
 #include "app/smoke/analysis_refresh_smoke.h"
 #include "app/smoke/reference_labels_smoke.h"
 #include "app/smoke/waveform_data_modes_smoke.h"
+#include "app/smoke/video_dock_smoke.h"
+#include "app/smoke/help_center_smoke.h"
+#include "app/smoke/ica_entitlement_smoke.h"
 #include "ui/analysis_widgets.h"
 #include "ui/plot_style.h"
 #include "ui/waveform_widget.h"
@@ -49,11 +50,14 @@
 #include <QDialog>
 #include <QCommandLineOption>
 #include <QCommandLineParser>
+#include <QCheckBox>
+#include <QComboBox>
 #include <QDockWidget>
 #include <QCoreApplication>
 #include <QElapsedTimer>
 #include <QDoubleSpinBox>
 #include <QKeyEvent>
+#include <QMouseEvent>
 #include <QFile>
 #include <QFontMetrics>
 #include <QImage>
@@ -69,6 +73,7 @@
 #include <QSplitter>
 #include <QScrollArea>
 #include <QAbstractButton>
+#include <QAbstractItemView>
 #include <QAbstractSpinBox>
 #include <QTimer>
 #include <QSettings>
@@ -238,9 +243,9 @@ std::optional<int> bf::runCommandLineEntry(int argc, char** argv, const bf::Vers
             window.showFileOpenResult(data);
             const bool beforeToggle = channels->isChecked();
             channels->trigger(); app.processEvents();
-            auto* tabs = window.findChild<QTabWidget*>("eegParameterTabs");
+            auto* channelPanel = window.findChild<QWidget*>("eegChannelPanel");
             const bool dockToggled = channels->isEnabled() && channels->isChecked() != beforeToggle
-                && tabs && !tabs->isTabVisible(0);
+                && channelPanel && channelPanel->isHidden();
             if (!lightApplied || !darkApplied || !emptyViewDisabled || !dockToggled || statusLabels.size() < 2 || !hasIdleStatus) {
                 std::cerr << "smoke-m8-system-ui-failed behavior\n";
                 return 1;
@@ -849,6 +854,12 @@ std::optional<int> bf::runCommandLineEntry(int argc, char** argv, const bf::Vers
         if (arg == "--smoke-ui-analysis-text") return smokeAnalysisText(argc, argv, version, repoRoot);
         if (arg == "--smoke-ui-reference-labels") return smokeReferenceLabels(argc, argv, version, repoRoot);
         if (arg == "--smoke-ui-waveform-data-modes") return smokeWaveformDataModes(argc, argv, version, repoRoot);
+        if (arg == "--smoke-ui-ica-entitlement" && i + 2 < argc)
+            return smokeIcaEntitlement(argc, argv, version, repoRoot,
+                QString::fromLocal8Bit(argv[i + 1]), QString::fromLocal8Bit(argv[i + 2]));
+        if (arg == "--smoke-ui-help-center") return smokeHelpCenter(argc, argv, version, repoRoot);
+        if (arg == "--smoke-ui-video-dock")
+            return smokeVideoDock(argc, argv, version, repoRoot, i + 1 < argc ? QString::fromLocal8Bit(argv[i + 1]) : QString());
         if (arg == "--smoke-export-data-modes" && i + 2 < argc)
             return smokeExportDataModes(argc, argv, version, repoRoot,
                 QString::fromLocal8Bit(argv[i + 1]), QString::fromLocal8Bit(argv[i + 2]));
@@ -889,9 +900,9 @@ std::optional<int> bf::runCommandLineEntry(int argc, char** argv, const bf::Vers
             const QString screenshotDir = qEnvironmentVariable("BF_LAYOUT_SCREENSHOT_DIR");
             if (!screenshotDir.isEmpty()) QDir().mkpath(screenshotDir);
             int oldGeneration = 0;
-            const std::array<bf::AnalysisKind, 4> kinds{bf::AnalysisKind::Psd, bf::AnalysisKind::Stft, bf::AnalysisKind::BandTrend, bf::AnalysisKind::Coherence};
-            const char* titleKeys[] = {"app.analysis.psd", "app.analysis.stft", "app.analysis.trend", "app.analysis.coherence"};
-            for (int page = 0; page < 4; ++page) {
+            const std::array<bf::AnalysisKind, 3> kinds{bf::AnalysisKind::Psd, bf::AnalysisKind::Stft, bf::AnalysisKind::Coherence};
+            const char* titleKeys[] = {"app.analysis.psd", "app.analysis.stft", "app.analysis.coherence"};
+            for (int page = 0; page < 3; ++page) {
                 tabs->setCurrentIndex(page);
                 if (!wait([&]() { return state(page) == "ready"; })) return fail("real_analysis_not_ready");
                 // Text changes schedule height-for-width layout updates.
@@ -943,6 +954,68 @@ std::optional<int> bf::runCommandLineEntry(int argc, char** argv, const bf::Vers
                 if (!wait([&]() { return state(page) == "ready"; })) return fail("recovery");
                 oldGeneration = generation(page);
             }
+            auto* resolution = tabs->widget(1)->findChild<QComboBox*>("eegStftResolution");
+            const std::array<const char*, 3> resolutionKeys{{
+                "app.analysis.high_time", "app.analysis.balanced", "app.analysis.high_frequency",
+            }};
+            const auto translatedOptions = [&]() {
+                if (!resolution || resolution->count() != static_cast<int>(resolutionKeys.size())) return false;
+                for (int index = 0; index < resolution->count(); ++index)
+                    if (resolution->itemText(index) != i18n.text(resolutionKeys[index])) return false;
+                return true;
+            };
+            if (!translatedOptions() || resolution->currentIndex() != 0) return fail("stft_resolution_options");
+            std::size_t timeBins = 0, frequencyBins = 0;
+            const auto observeStft = QObject::connect(service, &bf::AnalysisService::completed, &window,
+                [&](int completed, const bf::AnalysisResult& result) {
+                    if (result.kind != bf::AnalysisKind::Stft || completed != generation(1)) return;
+                    timeBins = result.spectrogram.times.size();
+                    frequencyBins = result.spectrogram.frequencies.size();
+                });
+            window.setBrowserWindowSecondsForBrowser(10);
+            tabs->setCurrentIndex(1);
+            if (!wait([&]() { return state(1) == "ready" && frequencyBins > 0; })) return fail("stft_resolution_initial_result");
+
+            if (!i18n.loadLocale("zh_CN", &error) || !translatedOptions()) return fail("stft_resolution_translation");
+            app.processEvents();
+            for (int index = 1; index < resolution->count(); ++index) {
+                resolution->showPopup();
+                QAbstractItemView* list = nullptr;
+                if (!wait([&]() {
+                        for (auto* widget : QApplication::allWidgets()) {
+                            auto* view = qobject_cast<QAbstractItemView*>(widget);
+                            if (view && view->objectName() == "ComboBoxPopupListView"
+                                && view->model() == resolution->model() && view->isVisible()) {
+                                list = view;
+                                return true;
+                            }
+                        }
+                        return false;
+                    })) return fail("stft_resolution_popup");
+                const QModelIndex item = list->model()->index(index, 0);
+                const QPoint pos = list->visualRect(item).center();
+                if (!list->viewport()->rect().contains(pos) || list->indexAt(pos) != item)
+                    return fail("stft_resolution_popup_item");
+                if (index == 1 && !screenshotDir.isEmpty()
+                    && !list->window()->grab().save(QDir(screenshotDir).filePath("analysis-stft-resolution-zh_CN.png")))
+                    return fail("stft_resolution_screenshot");
+                const auto previousTimeBins = timeBins;
+                const auto previousFrequencyBins = frequencyBins;
+                auto* viewport = list->viewport();
+                QMouseEvent press(QEvent::MouseButtonPress, pos, viewport->mapToGlobal(pos),
+                    Qt::LeftButton, Qt::LeftButton, Qt::NoModifier);
+                QApplication::sendEvent(viewport, &press);
+                QMouseEvent release(QEvent::MouseButtonRelease, pos, viewport->mapToGlobal(pos),
+                    Qt::LeftButton, Qt::NoButton, Qt::NoModifier);
+                QApplication::sendEvent(viewport, &release);
+                if (resolution->currentIndex() != index || !wait([&]() {
+                        return state(1) == "ready" && frequencyBins > previousFrequencyBins && timeBins < previousTimeBins;
+                    })) return fail("stft_resolution_no_effect");
+            }
+            if (!i18n.loadLocale("en_US", &error) || !translatedOptions() || resolution->currentIndex() != 2)
+                return fail("stft_resolution_selection_after_translation");
+            QObject::disconnect(observeStft);
+
             window.setBrowserWindowSecondsForBrowser(1);
             tabs->setCurrentIndex(0);
             const int heldGeneration = generation(0);
@@ -958,13 +1031,35 @@ std::optional<int> bf::runCommandLineEntry(int argc, char** argv, const bf::Vers
             if (!position || position->value() < .2) return fail("background_froze_playback");
             play->trigger(); // Explicit pause may supersede the old pending analysis.
             if (generation(0) == heldGeneration || !wait([&]() { return state(0) == "ready"; })) return fail("explicit_refresh_cannot_supersede");
+
+            auto* spectrumMode = tabs->widget(0)->findChild<QComboBox*>("eegPsdMode");
+            auto* dbCheck = tabs->widget(0)->findChild<QCheckBox*>("eegPsdDb");
+            if (!spectrumMode || !dbCheck || !dbCheck->isVisible() || !dbCheck->isEnabled())
+                return fail("welch_db_control_missing");
+            const int welch = spectrumMode->findText(i18n.text("app.analysis.welch"));
+            const int fft = spectrumMode->findText(i18n.text("app.analysis.fft"));
+            if (welch < 0 || fft < 0 || spectrumMode->currentIndex() != welch) return fail("spectrum_modes_missing");
+            dbCheck->setChecked(true);
+            if (!wait([&]() { return state(0) == "ready"; })) return fail("welch_db_not_ready");
+            spectrumMode->setCurrentIndex(fft);
+            if (!dbCheck->isHidden() || !wait([&]() { return state(0) == "ready"; })
+                || label("Title", 0)->text() != i18n.text("app.analysis.fft")) return fail("fft_db_visibility");
+            if (!i18n.loadLocale("zh_CN", &error) || !dbCheck->isHidden()) return fail("fft_db_visibility_after_translation");
+            app.processEvents();
+            if (!screenshotDir.isEmpty() && !window.grab().save(QDir(screenshotDir).filePath("analysis-fft-zh_CN.png")))
+                return fail("fft_screenshot");
+            if (!i18n.loadLocale("en_US", &error)) return fail("fft_locale_restore");
+            spectrumMode->setCurrentIndex(welch);
+            if (!dbCheck->isVisible() || !dbCheck->isChecked() || !wait([&]() { return state(0) == "ready"; })
+                || label("Title", 0)->text() != i18n.text("app.analysis.psd")) return fail("welch_db_restore");
+
             oldGeneration = generation(0);
             window.showFileOpenLoading("new-file.csv");
-            for (int page = 0; page < 4; ++page)
+            for (int page = 0; page < 3; ++page)
                 if (state(page) != "idle" || !label("Summary", page)->text().isEmpty()) return fail("file_load_keeps_old_result");
             service->failed(oldGeneration, "analysis.failed", "obsolete");
-            if (state(3) != "idle") return fail("load_accepts_stale");
-            std::cout << "smoke-ui-analysis-presentation-ok pages=4 external=true states=true locale=true stale=true background=true\n";
+            if (state(2) != "idle") return fail("load_accepts_stale");
+            std::cout << "smoke-ui-analysis-presentation-ok pages=3 external=true states=true locale=true stale=true background=true fft_db_hidden=true stft_resolutions=3\n";
             return 0;
         }
         if (arg == "--smoke-ui-record-form") {
@@ -1037,89 +1132,141 @@ std::optional<int> bf::runCommandLineEntry(int argc, char** argv, const bf::Vers
                 || waveform->channelAmplitudeRange(0) != std::make_pair(-500., 500.)) return fail("manual_amplitude");
             automatic->setChecked(true);
             if (!waveform->autoScaleEnabled() || amplitude->isEnabled()) return fail("auto_restore");
-            auto mode = [&](int ch) { return window.findChild<QComboBox*>(QString("eegBandpassMode_%1").arg(ch)); };
-            auto low = [&](int ch) { return window.findChild<QDoubleSpinBox*>(QString("eegBandpassLow_%1").arg(ch)); };
-            auto high = [&](int ch) { return window.findChild<QDoubleSpinBox*>(QString("eegBandpassHigh_%1").arg(ch)); };
-            if (!mode(0) || !low(0) || !high(0)) return fail("row_controls");
-            auto* originalMode = mode(0);
-            mode(0)->setCurrentIndex(2);
-            low(0)->setValue(5); high(0)->setValue(20);
-            QMetaObject::invokeMethod(high(0), "editingFinished", Qt::DirectConnection);
-            const auto state = window.processingViewState();
-            if (mode(0) != originalMode || state.perChannelBandpass.size() != 1
-                || state.perChannelBandpass.at(0).low != 5 || state.perChannelBandpass.at(0).high != 20) return fail("override_identity");
-            const auto model = waveform->cachedDisplayModel();
+            const auto highpass = [&](int ch) { return window.findChild<QDoubleSpinBox*>(QString("eegBandpassLow_%1").arg(ch)); };
+            const auto lowpass = [&](int ch) { return window.findChild<QDoubleSpinBox*>(QString("eegBandpassHigh_%1").arg(ch)); };
+            const auto notch = [&](int ch) { return window.findChild<QDoubleSpinBox*>(QString("eegNotchFrequency_%1").arg(ch)); };
+            const auto multiple = [&](int ch) { return window.findChild<QSpinBox*>(QString("eegNotchMultiple_%1").arg(ch)); };
+            const auto check = [&](const char* id, int ch) {
+                return window.findChild<QCheckBox*>(QString("%1_%2").arg(id).arg(ch));
+            };
+            const auto apply = [](auto* control) { QMetaObject::invokeMethod(control, "editingFinished", Qt::DirectConnection); };
+            if (!highpass(0) || !lowpass(0) || !notch(1) || !multiple(1) || !notch(2)
+                || multiple(1)->maximum() != 50) return fail("row_controls");
             const auto component = [](const std::vector<float>& samples, double frequency) {
                 double sum = 0;
                 for (int n = 100; n < 700; ++n) sum += samples[n] * std::sin(2 * 3.141592653589793 * frequency * n / 200.);
                 return std::abs(sum / 300);
             };
+            auto* visible = check("eegChannelVisible", 0);
+            auto* lp0 = check("eegLowpassEnabled", 0);
+            auto* hp0 = check("eegHighpassEnabled", 0);
+            auto* hp1 = check("eegHighpassEnabled", 1);
+            auto* notch2 = check("eegNotchEnabled", 2);
+            auto* row = window.findChild<QWidget*>("eegFilterChannel_0");
+            auto* header = window.findChild<QLabel*>("eegChannelHeading");
+            if (!visible || !lp0 || !hp0 || !hp1 || !notch2 || !row || !header
+                || header->text() != i18n.text("app.browser.channels")
+                || window.findChild<QLabel*>("eegProcessingScope")) return fail("single_channel_heading");
+            window.show();
+            QApplication::processEvents();
+            int right = -1, rowY = -1;
+            for (QWidget* control : QList<QWidget*>{visible, lowpass(0), lp0, highpass(0), hp0,
+                                                   notch(0), multiple(0), check("eegNotchEnabled", 0)}) {
+                if (!control || !row->isAncestorOf(control)) return fail("controls_outside_channel_row");
+                if (qobject_cast<QCheckBox*>(control) && control->width() < control->minimumSizeHint().width())
+                    return fail("clipped_channel_checkbox");
+                const auto center = control->mapTo(row, control->rect().center());
+                if (center.x() <= right || (rowY >= 0 && std::abs(center.y() - rowY) > 4))
+                    return fail("channel_control_order_or_wrap");
+                rowY = center.y();
+                right = center.x();
+            }
+            visible->setChecked(false);
+            if (waveform->cachedDisplayModel().data.size() != 2) return fail("channel_visibility_off");
+            visible->setChecked(true);
+            if (waveform->cachedDisplayModel().data.size() != 3) return fail("channel_visibility_on");
+            lowpass(0)->setValue(20); apply(lowpass(0));
+            if (waveform->cachedDisplayModel().data[0] != result.waveform.data[0]) return fail("disabled_lowpass_filters");
+            lp0->setChecked(true);
+            auto model = waveform->cachedDisplayModel();
             if (component(model.data[0], 60) > 3 || component(model.data[0], 10) < 12
-                || component(model.data[1], 60) < 25) return fail("channel_isolation");
-            high(0)->setValue(2);
-            QMetaObject::invokeMethod(high(0), "editingFinished", Qt::DirectConnection);
-            if (window.processingViewState().perChannelBandpass.at(0).high != 20) return fail("invalid_range_committed");
-            high(0)->setValue(20);
-            QMetaObject::invokeMethod(high(0), "editingFinished", Qt::DirectConnection);
-            mode(0)->setCurrentIndex(0);
-            if (!window.processingViewState().perChannelBandpass.empty()) return fail("inherit_keeps_override");
-            auto global = window.processingViewState();
-            global.globalBandpassEnabled = true; global.bandpassLow = 5; global.bandpassHigh = 20;
-            window.setProcessingViewStateForBrowser(global);
-            mode(1)->setCurrentIndex(1);
-            const auto disabled = waveform->cachedDisplayModel();
-            if (component(disabled.data[0], 60) > 3 || component(disabled.data[1], 60) < 25) return fail("disabled_does_not_bypass_global");
+                || model.data[1] != result.waveform.data[1]) return fail("independent_lowpass");
+            lp0->setChecked(false);
+            if (lowpass(0)->value() != 20 || waveform->cachedDisplayModel().data[0] != result.waveform.data[0])
+                return fail("lowpass_off_preserves_frequency");
+            lp0->setChecked(true);
+            highpass(1)->setValue(30); apply(highpass(1)); hp1->setChecked(true);
+            model = waveform->cachedDisplayModel();
+            if (component(model.data[1], 60) < 25 || component(model.data[1], 10) > 3
+                || model.data[2] != result.waveform.data[2]) return fail("independent_highpass");
+            notch(2)->setValue(60); multiple(2)->setValue(50); apply(multiple(2)); notch2->setChecked(true);
+            model = waveform->cachedDisplayModel();
+            if (component(model.data[2], 60) > 6 || component(model.data[2], 10) < 55
+                || component(model.data[1], 60) < 25
+                || window.processingViewState().perChannelNotch.at(2).maxMultiple != 50)
+                return fail("independent_notch");
+            notch2->setChecked(false);
+            if (notch(2)->value() != 60 || multiple(2)->value() != 50
+                || waveform->cachedDisplayModel().data[2] != result.waveform.data[2]) return fail("notch_off_preserves_values");
+            notch2->setChecked(true);
+            highpass(0)->setValue(25); apply(highpass(0)); hp0->setChecked(true);
+            if (hp0->isChecked() || window.processingViewState().perChannelBandpass.at(0).highpassEnabled)
+                return fail("invalid_range_enabled");
+            highpass(0)->setValue(5); apply(highpass(0)); hp0->setChecked(true);
+            if (!hp0->isChecked() || window.processingViewState().perChannelBandpass.at(0).low != 5)
+                return fail("draft_correction");
+            auto* dataMode = window.findChild<QComboBox*>("eegWaveformDataMode");
+            dataMode->setCurrentIndex(0);
+            if (hp0->isEnabled() || !visible->isEnabled() || window.signalWindow().data != result.waveform.data)
+                return fail("raw_mode_channel_controls");
+            dataMode->setCurrentIndex(1);
+            if (!hp0->isChecked() || !hp0->isEnabled()) return fail("restore_processed_settings");
+            auto* all = window.findChild<QCheckBox*>("eegApplyGlobalFiltersToAllChannels");
+            auto* allLowpass = window.findChild<QDoubleSpinBox*>("eegGlobalBandpassHigh");
+            auto* allHighpass = window.findChild<QDoubleSpinBox*>("eegGlobalBandpassLow");
+            auto* allNotch = window.findChild<QDoubleSpinBox*>("eegGlobalNotchFrequency");
+            auto* allMultiple = window.findChild<QSpinBox*>("eegGlobalNotchMultiple");
+            auto* allLpEnabled = window.findChild<QCheckBox*>("eegGlobalLowpassEnabled");
+            auto* allHpEnabled = window.findChild<QCheckBox*>("eegGlobalHighpassEnabled");
+            auto* allNotchEnabled = window.findChild<QCheckBox*>("eegGlobalNotchEnabled");
+            if (!all || !allLowpass || !allHighpass || !allNotch || !allMultiple
+                || !allLpEnabled || !allHpEnabled || !allNotchEnabled || all->isChecked())
+                return fail("global_filter_row");
+            const auto individualData = window.signalWindow().data;
+            allLowpass->setValue(80); apply(allLowpass); allLpEnabled->setChecked(true);
+            allHighpass->setValue(5); apply(allHighpass); allHpEnabled->setChecked(true);
+            allNotch->setValue(60); apply(allNotch); allNotchEnabled->setChecked(true);
+            allMultiple->setValue(5); apply(allMultiple);
+            if (window.signalWindow().data != individualData) return fail("global_scope_off");
+            all->setChecked(true);
+            if (hp0->isEnabled() || !visible->isEnabled() || !window.processingSummary().contains("notch=60"))
+                return fail("global_scope_ui");
+            const auto allData = window.signalWindow().data;
+            for (const auto& channel : allData)
+                if (component(channel, 60) > 6 || component(channel, 10) < 12)
+                    return fail("global_filter_samples");
+            visible->setChecked(false);
+            if (window.signalWindow().data != allData) return fail("global_filter_hidden_channel");
+            visible->setChecked(true);
+            all->setChecked(false);
+            if (!hp0->isEnabled() || !hp0->isChecked() || window.signalWindow().data != individualData
+                || allNotch->value() != 60 || allMultiple->value() != 5)
+                return fail("global_scope_restore_individual");
             auto bipolar = window.processingViewState();
             bipolar.referenceMode = bf::dsp::ReferenceMode::Bipolar;
-            bipolar.setChannelBandpass(0, {true, 5, 20});
             window.setProcessingViewStateForBrowser(bipolar);
-            if (waveform->cachedDisplayModel().data.size() != 2 || !mode(0) || mode(0)->currentIndex() != 2) return fail("bipolar_rows");
+            if (waveform->cachedDisplayModel().data.size() != 2 || highpass(2)) return fail("bipolar_rows");
             const auto expected = bf::applyProcessingToSlice(result.waveform, bipolar);
             if (waveform->cachedDisplayModel().data != expected.data) return fail("bipolar_mapping");
-            window.setChannelVisibleForBrowser(0, false);
-            if (waveform->cachedDisplayModel().data.size() != 1) return fail("channel_visibility");
             auto other = result;
             other.session.path = "other.csv";
             window.showFileOpenResult(other);
-            if (!window.processingViewState().perChannelBandpass.empty()) return fail("new_file_keeps_overrides");
-            // A low-rate file can inherit a high cutoff above Nyquist. The
-            // user must still be able to edit a valid draft or disable it.
-            auto inherited = window.processingViewState();
-            inherited.globalBandpassEnabled = false;
-            inherited.bandpassHigh = 40;
-            window.setProcessingViewStateForBrowser(inherited);
-            auto lowRate = result;
-            lowRate.session.path = "low-rate.csv";
-            lowRate.session.fs = 50; lowRate.waveform.fs = 50;
-            window.showFileOpenResult(lowRate);
-            mode(0)->setCurrentIndex(2);
-            high(0)->setValue(30);
-            QMetaObject::invokeMethod(high(0), "editingFinished", Qt::DirectConnection);
-            if (window.processingViewState().perChannelBandpass.count(0) &&
-                window.processingViewState().perChannelBandpass.at(0).high >= 25) return fail("nyquist_draft_committed");
-            if (!low(0)->isEnabled() || !high(0)->isEnabled()) return fail("invalid_draft_locked");
-            high(0)->setValue(15);
-            QMetaObject::invokeMethod(high(0), "editingFinished", Qt::DirectConnection);
-            if (!window.processingViewState().perChannelBandpass.count(0)
-                || window.processingViewState().perChannelBandpass.at(0).high != 15) return fail("draft_correction");
-            high(0)->setValue(30);
-            QMetaObject::invokeMethod(high(0), "editingFinished", Qt::DirectConnection);
-            mode(0)->setCurrentIndex(1);
-            if (window.processingViewState().perChannelBandpass.at(0).enabled) return fail("invalid_draft_cannot_disable");
+            if (!window.processingViewState().perChannelBandpass.empty() || !window.processingViewState().perChannelNotch.empty())
+                return fail("new_file_keeps_overrides");
             std::cout << "smoke-ui-channel-parameters-ok amplitude=true filters=true identity=true bipolar=true\n";
             return 0;
         }
         if (arg == "--smoke-ui-device-waveform") return bf::smokeDeviceWaveform(argc, argv, version, repoRoot);
         if (arg == "--smoke-ui-unified-tools") return bf::smokeUnifiedSignalTools(argc,argv,version,repoRoot);
-        if (arg == "--smoke-ui-live-ica") return bf::smokeLiveIca(argc,argv,version,repoRoot);
-        if (arg == "--smoke-ui-simulator-ica") return bf::smokeSimulatorIca(argc,argv,version,repoRoot);
         if (arg == "--smoke-ui-capture-replay" && i + 1 < argc)
             return bf::smokeCaptureReplay(argc, argv, version, repoRoot, QString::fromLocal8Bit(argv[i + 1]));
         if (arg == "--smoke-ui-workspace-navigation") {
             QApplication app(argc, argv);
-            // This early smoke path never invokes licensing and isolates UI preferences.
+            // Isolate UI preferences and keep this basic-edition smoke unlicensed.
             QTemporaryDir preferences;
             if (!preferences.isValid()) return 1;
+            qputenv("APPDATA", preferences.path().toUtf8());
+            qputenv("XDG_DATA_HOME", preferences.path().toUtf8());
             QSettings::setDefaultFormat(QSettings::IniFormat);
             QSettings::setPath(QSettings::IniFormat, QSettings::UserScope, preferences.path());
             QCoreApplication::setOrganizationName("BoundFreeNavigationSmoke");
@@ -1130,147 +1277,64 @@ std::optional<int> bf::runCommandLineEntry(int argc, char** argv, const bf::Vers
             bf::MainWindow window(version, &i18n, repoRoot);
             window.resize(1280, 900);
             window.show();
-            auto* navigation = window.findChild<QTabBar*>("eegWorkspaceNavigation");
-            auto* stack = window.findChild<QStackedWidget*>("eegWorkspaceStack");
-            auto* action = window.findChild<QAction*>("eegOpenSeparation");
-            auto* controller = window.findChild<bf::EegSeparationController*>();
-            auto* fileOpen = window.findChild<QAction*>("openCurrentWorkspaceFile");
-            auto* teachingOpen = window.findChild<QAction*>("openTeachingRecording");
-            const auto fail = [&](const QString& reason) {
-                std::cerr << "smoke-ui-workspace-navigation-failed " << reason.toStdString()
-                          << " last_error=" << error.toStdString() << '\n';
+            const auto fail = [](const char* reason) {
+                std::cerr << "smoke-ui-workspace-navigation-failed " << reason << '\n';
                 return 1;
             };
-            const auto wait = [](int ms) {
-                QEventLoop loop; QTimer::singleShot(ms, &loop, &QEventLoop::quit); loop.exec();
-            };
-            const auto until = [&](const std::function<bool()>& ready, int timeout) {
-                QElapsedTimer elapsed; elapsed.start();
-                while (!ready() && elapsed.elapsed() < timeout) wait(20);
-                return ready();
-            };
-            if (!navigation || !stack || !action || !controller || navigation->count() != 2
-                || stack->count() != 2
-                || navigation->currentIndex() != 0 || stack->currentIndex() != 0)
-                return fail("initial_controls");
-            if (!fileOpen || !teachingOpen || window.findChild<QWidget*>("separationAlternativeInput") ||
-                window.findChild<QPushButton*>("separationOpen") || window.findChild<QPushButton*>("separationOpenTeaching"))
-                return fail("file_menu_inputs");
-            QObject::connect(controller, &bf::EegSeparationController::failed, &window,
-                             [&](const bf::AppError& failure) { error = formatErrorDetail(failure); });
-            bf::FileOpenResult browser;
-            browser.session.ok = true;
-            browser.session.path = QDir(repoRoot).filePath("samples/offline-eeg/teaching.h5");
-            browser.session.format = "HDF5";
-            browser.session.fs = 500; browser.session.duration = 16;
-            browser.session.nChannels = 5; browser.session.nSamples = 8000;
-            browser.session.chNames = {"Mixed-1", "Mixed-2", "Mixed-3", "Eye-reference", "Muscle-reference"};
-            browser.waveform.fs = 500; browser.waveform.t0 = 0; browser.waveform.t1 = 16;
-            browser.waveform.channelNames = browser.session.chNames;
-            browser.waveform.data.assign(5, std::vector<float>(8000));
-            for (int channel = 0; channel < 5; ++channel)
-                for (int sample = 0; sample < 8000; ++sample)
-                    browser.waveform.data[channel][sample] = 20 * std::sin(sample * .02 * (channel + 1));
-            window.showFileOpenResult(browser);
-            QAction* browserPlay = nullptr;
-            for (auto* candidate : window.findChildren<QAction*>())
-                if (candidate->text() == i18n.text("app.playback.play")) browserPlay = candidate;
-            if (!browserPlay || !browserPlay->isEnabled()) return fail("browser_play_control");
-            browserPlay->trigger();
-            wait(80);
-            if (browserPlay->text() != i18n.text("app.playback.pause")) return fail("browser_play_start");
-            navigation->setCurrentIndex(1);
-            if (!action->isChecked() || stack->currentIndex() != 1
-                || browserPlay->text() != i18n.text("app.playback.play"))
-                return fail("enter_separation_pauses_browser");
-            if (!until([&] { return controller->state() == bf::EegSeparationController::State::Ready; }, 60000)
-                || controller->source().path == browser.session.path
-                || controller->source().metadata.value("signal_provenance").toObject()
-                       .value("source_id").toString() != browser.session.path
-                || controller->source().channels != browser.session.chNames)
-                return fail("inherit_browser_selection_snapshot");
-            // The verified teaching fixture remains an explicit advanced file input.
-            teachingOpen->trigger();
-            if (!until([&] { return !controller->isBusy(); }, 60000)
-                || !controller->source().teaching)
-                return fail("teaching_file_input");
-            controller->start();
-            if (fileOpen->isEnabled() || teachingOpen->isEnabled()) return fail("file_actions_enabled_during_fit");
-            if (!until([&] { return !controller->isBusy(); }, 60000) || !controller->output())
-                return fail("teaching_fit");
-            controller->applyTeachingLabels();
-            controller->setConfirmed(true);
-            const auto output = controller->output();
-            QTimer::singleShot(50, &window, [] {
-                if (auto* chooser = qobject_cast<QFileDialog*>(QApplication::activeModalWidget())) chooser->reject();
-            });
-            fileOpen->trigger();
-            if (controller->output() != output || !controller->isConfirmed() || !fileOpen->isEnabled())
-                return fail("file_menu_cancel_loses_analysis");
-            const auto labels = controller->labels();
-            const auto settings = controller->settings();
-            auto* workspace = stack->widget(1);
-            auto* previewPlay = workspace->findChild<QPushButton*>("separationPlay");
-            if (!previewPlay || !previewPlay->isEnabled()) return fail("preview_play_control");
-            previewPlay->click();
-            wait(120);
-            if (!workspace->property("previewPlaying").toBool()
-                || workspace->property("previewPositionSeconds").toDouble() <= 0)
-                return fail("preview_play_start");
-            action->trigger();
-            const double pausedPosition = workspace->property("previewPositionSeconds").toDouble();
-            wait(180);
-            if (navigation->currentIndex() != 0 || stack->currentIndex() != 0 || action->isChecked()
-                || workspace->property("previewPlaying").toBool()
-                || workspace->property("previewPositionSeconds").toDouble() != pausedPosition)
-                return fail("menu_return_pauses_hidden_preview");
-            const QString screenshots = qEnvironmentVariable("BF_LAYOUT_SCREENSHOT_DIR");
-            QStringList navigationLocales = i18n.supportedLocales();
-            // Pseudo is a development-only locale and is intentionally absent from packages.
-            // A source checkout must still load it successfully to catch expansion regressions.
-            if (QFile::exists(QDir(repoRoot).filePath("native/i18n/bf_app_pseudo.ts")))
-                navigationLocales.append("pseudo");
-            for (const QString& locale : navigationLocales) {
-                if (!i18n.loadLocale(locale, &error)) return fail("locale_load");
-                for (int index : {1, 0}) {
-                    navigation->setCurrentIndex(index);
-                    wait(40);
-                    if (window.size() != QSize(1280, 900) || !navigation->isVisible()
-                        || stack->currentIndex() != index || action->isChecked() != (index == 1)
-                        || navigation->tabText(0) != i18n.text("app.separation.browser_workspace")
-                        || navigation->tabText(1) != i18n.text("app.separation.separation_workspace")
-                        || fileOpen->text() != i18n.text("app.action.open")
-                        || teachingOpen->text() != i18n.text("app.separation.open_teaching")
-                        || !navigation->rect().contains(navigation->tabRect(1))
-                        || navigation->accessibleName() != i18n.text("app.separation.workspace_navigation")
-                        || navigation->tabToolTip(0) != i18n.text("app.separation.browser_workspace_help"))
-                        return fail("locale_navigation_" + locale);
-                    const auto& current = controller->settings();
-                    if (controller->output() != output || controller->labels() != labels
-                        || !controller->isConfirmed() || current.roles != settings.roles
-                        || current.start != settings.start || current.duration != settings.duration
-                        || current.outputRate != settings.outputRate || current.notchHz != settings.notchHz)
-                        return fail("navigation_preserves_analysis_" + locale);
-                    if (locale == "zh_CN" && !screenshots.isEmpty() && QDir().mkpath(screenshots)
-                        && !window.grab().save(QDir(screenshots).filePath(index == 1
-                            ? "navigation-separation-zhCN.png" : "navigation-browser-zhCN.png")))
-                        return fail("screenshot_write");
-                    if (locale == "zh_CN" && index == 1 && !screenshots.isEmpty()) {
-                        auto* menu = qobject_cast<QMenu*>(fileOpen->parent());
-                        if (!menu) return fail("file_menu_missing");
-                        menu->popup(window.mapToGlobal(QPoint(10, 50)));
-                        wait(300);
-                        const bool saved = menu->grab().save(QDir(screenshots).filePath("file-menu-zhCN.png"));
-                        menu->hide();
-                        if (!saved) return fail("file_menu_screenshot_write");
-                    }
-                }
-            }
-            action->trigger();
-            if (navigation->currentIndex() != 1 || stack->currentIndex() != 1 || !action->isChecked())
-                return fail("menu_enter_sync");
-            std::cout << "smoke-ui-workspace-navigation-ok locales=" << navigationLocales.size()
-                      << " navigation=true menu=true inheritance=true browser_paused=true preview_paused=true retained=true\n";
+            auto* workspace = window.findChild<QSplitter*>("eegWorkspaceSplitter");
+            if (!workspace || !workspace->isVisible()) return fail("missing_waveform_workspace");
+            for (const auto* objectName : {"eegWorkspaceNavigation", "eegWorkspaceStack",
+                     "openTeachingRecording", "signalSendToSeparation",
+                     "separationDeviceSnapshot", "deviceSimulatorProfile"})
+                if (window.findChild<QObject*>(objectName)) return fail(objectName);
+            auto* ica = window.findChild<QAction*>("eegOpenSeparation");
+            if (!ica || ica->isEnabled() || ica->text() != "ICA component separation (Pro unlock)")
+                return fail("ica_is_not_visibly_locked");
+            auto* tools = window.findChild<QMenu*>("toolsMenu");
+            auto* channels = window.findChild<QAction*>("eegToggleChannels");
+            auto* view = channels ? qobject_cast<QMenu*>(channels->parent()) : nullptr;
+            if (!tools || !view || !tools->actions().contains(ica) || view->actions().contains(ica))
+                return fail("ica_menu_location");
+            auto* sleepAnalysis = tools->findChild<QAction*>("eegSleepAnalysisAction");
+            if (!sleepAnalysis || !tools->actions().contains(sleepAnalysis) || !sleepAnalysis->isVisible()
+                || sleepAnalysis->isEnabled() || sleepAnalysis->text() != "Sleep analysis (Pro unlock)")
+                return fail("sleep_analysis_placeholder");
+            if (!i18n.loadLocale("zh_CN", &error)
+                || ica->text() != i18n.text("app.pro.locked_feature", {{"feature", i18n.text("app.ica.title")}})
+                || sleepAnalysis->text() != i18n.text("app.pro.locked_feature", {{"feature", i18n.text("app.sleep.title")}}))
+                return fail("tools_pro_label_translation");
+            ica->trigger();
+            if (window.findChild<QWidget*>("eegIcaWindow")) return fail("ica_opened_without_pro");
+
+            auto* open = window.findChild<QAction*>("openCurrentWorkspaceFile");
+            auto* capture = window.findChild<QAction*>("openCaptureRecording");
+            if (!open || !open->isEnabled() || open->shortcut() != QKeySequence::Open || !capture)
+                return fail("missing_file_menu_inputs");
+
+            QString openedPath;
+            window.setOpenFileHandler([&](const QString& path) { openedPath = path; });
+            const QString dataPath = QDir(preferences.path()).filePath("basic.h5");
+            window.openPathForBrowser(dataPath);
+            if (openedPath != dataPath) return fail("file_open_route");
+
+            bf::FileOpenResult file;
+            file.session.ok = true;
+            file.session.path = dataPath;
+            file.session.format = "HDF5";
+            file.session.fs = 250;
+            file.session.duration = 10;
+            file.session.nChannels = 2;
+            file.session.nSamples = 2500;
+            file.session.chNames = {"EEG 1", "EEG 2"};
+            file.waveform.fs = 250;
+            file.waveform.t1 = 10;
+            file.waveform.channelNames = file.session.chNames;
+            file.waveform.data.assign(2, std::vector<float>(2500, 1.0f));
+            window.showFileOpenResult(file);
+            auto* analysis = window.findChild<QTabWidget*>("eegAnalysisTabs");
+            if (window.signalWindow(true).data.size() != 2 || !analysis || analysis->count() != 4)
+                return fail("waveform_or_analysis_unavailable");
+            std::cout << "smoke-ui-workspace-navigation-ok waveform=true file_menu=true analysis=true ica=false\n";
             return 0;
         }
         if (arg == "--smoke-ui-empty-controls") return smokeEmptyControls(argc, argv, version, repoRoot);
@@ -1330,43 +1394,50 @@ std::optional<int> bf::runCommandLineEntry(int argc, char** argv, const bf::Vers
                 return 1;
             };
             auto* workspace = window.findChild<QSplitter*>("eegWorkspaceSplitter");
-            auto* signal = window.findChild<QSplitter*>("eegSignalSplitter");
+            auto* signal = window.findChild<QMainWindow*>("eegSignalDockHost");
             auto* analysis = window.findChild<QSplitter*>("eegAnalysisSplitter");
+            auto* toolColumn = window.findChild<QSplitter*>("eegToolColumn");
             auto* top = window.findChild<QWidget*>("eegSignalToolbar");
             auto* bottom = window.findChild<QWidget*>("eegPlaybackBar");
-            auto* parameters = window.findChild<QTabWidget*>("eegParameterTabs");
-            auto* processingScroll = window.findChild<QScrollArea*>("eegProcessingScroll");
+            auto* parameterPanel = window.findChild<QWidget*>("eegParameterPanel");
+            auto* grip = window.findChild<QWidget*>("eegParameterGrip");
+            auto* channelScroll = window.findChild<QScrollArea*>("eegChannelScroll");
+            auto* channelPanel = window.findChild<QWidget*>("eegChannelPanel");
+            auto* markerPage = window.findChild<QWidget*>("eegMarkerPanel");
             auto* analysisScroll = window.findChild<QScrollArea*>("signalAnalysisScroll");
             auto* waveform = window.findChild<bf::WaveformWidget*>();
             auto* analysisPanel = window.findChild<QWidget*>("eegAnalysisPanel");
             auto* compactTabs = window.findChild<QTabWidget*>("signalCompactTools");
             auto* signalPage = window.findChild<QWidget*>("eegSignalPage");
             auto* progress = window.findChild<QSlider*>("eegPlaybackProgress");
-            if (!workspace || !signal || !analysis || !top || !bottom || !parameters || !waveform
-                || !analysisPanel || !compactTabs || !signalPage || !progress || !processingScroll || !analysisScroll
-                || parameters->count() != 3) return fail("missing_regions");
-            auto* notch = window.findChild<QCheckBox*>("eegNotchEnabled");
-            auto* notchSection = window.findChild<QWidget*>("eegNotchSection");
+            if (!workspace || !signal || !analysis || !top || !bottom || !waveform
+                || !analysisPanel || !compactTabs || !signalPage || !progress || !channelScroll || !analysisScroll
+                || !toolColumn || !parameterPanel || !grip || !channelPanel || !markerPage) return fail("missing_regions");
+            auto* notchSection = window.findChild<QWidget*>("eegFilterChannel_0");
             auto* notchFrequency = window.findChild<QDoubleSpinBox*>("eegNotchFrequency_0");
             auto* reference = window.findChild<QComboBox*>("eegReferenceMode");
-            auto* inputSummary = window.findChild<QLabel*>("eegAnalysisInputSummary");
-            if (!notch || !notchSection || !notchFrequency || !reference || !inputSummary
-                || !parameters->isAncestorOf(reference) || !parameters->isAncestorOf(notch)
-                || !notchSection->isAncestorOf(notch) || !notchSection->isAncestorOf(notchFrequency)
-                || analysisPanel->isAncestorOf(parameters)) return fail("preprocessing_scope");
+            auto* previewDialog = window.findChild<QDialog*>("signalPreviewSettings");
+            if (!notchSection || !notchFrequency || !reference || !previewDialog
+                || !previewDialog->isAncestorOf(reference)
+                || !notchSection->isAncestorOf(notchFrequency)
+                || !channelPanel->isAncestorOf(channelScroll) || !channelScroll->isAncestorOf(notchSection)
+                || analysisPanel->isAncestorOf(channelPanel)) return fail("preprocessing_scope");
             if (!window.windowTitle().contains("layout.csv")) return fail("filename_in_title");
             bool openInMenu = false;
             for (auto* menu : window.findChildren<QMenu*>())
                 for (auto* action : menu->actions())
                     if (action->shortcut() == QKeySequence::Open && menu->title() == i18n.text("app.menu.file")) openInMenu = true;
             if (!openInMenu) return fail("open_file_menu");
-            // Changing preprocessing must update both the DSP state and the
-            // read-only analysis context; changing analysis page keeps it global.
+            auto* notchEnabled = window.findChild<QCheckBox*>("eegNotchEnabled_0");
+            if (!notchEnabled) return fail("notch_switch_missing");
             notchFrequency->setValue(25);
-            notch->setChecked(true);
-            if (!window.processingViewState().notchEnabled || !inputSummary->text().contains("25"))
-                return fail("preprocessing_update");
-            notch->setChecked(false);
+            QMetaObject::invokeMethod(notchFrequency, "editingFinished", Qt::DirectConnection);
+            notchEnabled->setChecked(true);
+            const auto& channelNotch = window.processingViewState().perChannelNotch;
+            const auto configuredNotch = channelNotch.find(0);
+            if (configuredNotch == channelNotch.end() || !configuredNotch->second.enabled
+                || configuredNotch->second.fundamental != 25) return fail("preprocessing_update");
+            notchEnabled->setChecked(false);
             const auto bounds = [&](QWidget* widget) { return QRect(widget->mapTo(&window, QPoint()), widget->size()); };
             const auto accessible = [&](QWidget* widget) {
                 if (!widget->isVisible() || widget->width() < 8 || widget->height() < 8
@@ -1394,30 +1465,33 @@ std::optional<int> bf::runCommandLineEntry(int argc, char** argv, const bf::Vers
                 return {};
             };
             const auto regionError = [&]() -> QString {
-                if (workspace->orientation() != Qt::Horizontal || signal->orientation() != Qt::Vertical
+                if (workspace->orientation() != Qt::Horizontal || !signal->centralWidget()->isAncestorOf(waveform)
                     || analysis->orientation() != Qt::Vertical) return "splitter_orientation";
                 if (bounds(workspace).bottom() >= bounds(bottom).top()
-                    || workspace->widget(0) != parameters) return "region_order";
+                    || workspace->widget(1) != toolColumn || bottom->width() != workspace->width()
+                    || bottom->isAncestorOf(grip) || !parameterPanel->isAncestorOf(channelPanel)) return "region_order";
+                if (bounds(parameterPanel).bottomRight() != bounds(workspace).bottomRight()
+                    || bounds(parameterPanel) != bounds(toolColumn->widget(toolColumn->count() - 1))
+                    || !accessible(grip)) return "parameter_default_corner";
                 if (window.width() < 1000) {
                     // Narrow windows share the right column through two tabs.
                     // Hidden pages retain stale geometry and must be checked
                     // for visibility/ownership rather than as adjacent columns.
-                    if (!compactTabs->isVisible() || workspace->count() != 2
-                        || workspace->widget(1) != compactTabs || compactTabs->count() != 2
+                    if (!compactTabs->isVisible() || workspace->widget(0) != compactTabs || compactTabs->count() != 2
                         || compactTabs->widget(0) != signalPage || compactTabs->widget(1) != analysis
-                        || bounds(parameters).right() >= bounds(compactTabs).left()) return "compact_scope";
+                        || bounds(compactTabs).right() >= bounds(channelPanel).left()) return "compact_scope";
                     const bool showingWaveform = compactTabs->currentIndex() == 0;
                     if (waveform->isVisible() != showingWaveform || analysisPanel->isVisible() == showingWaveform
                         || !accessible(compactTabs->currentWidget())) return "compact_page_visibility";
                 } else {
                     if (compactTabs->isVisible() || compactTabs->count() != 0
-                        || workspace->widget(1) != signalPage || workspace->widget(2) != analysis
+                        || workspace->widget(0) != signalPage || toolColumn->widget(0) != analysis
                         || !waveform->isVisible() || !analysisPanel->isVisible()) return "wide_scope";
                     if (bounds(waveform).right() >= bounds(analysisPanel).left()
-                        || bounds(parameters).right() >= bounds(waveform).left()) return "region_order";
+                        || bounds(analysisPanel).bottom() >= bounds(parameterPanel).top()) return "region_order";
                 }
                 if (waveform->isVisible() && bounds(top).bottom() >= bounds(waveform).top()) return "toolbar_order";
-                if (top->isAncestorOf(notch)) return "signal_scope";
+                if (top->isAncestorOf(notchFrequency)) return "signal_scope";
                 if (!accessible(progress)) return "progress_unreachable";
                 for (QWidget* region : {top, bottom}) {
                     if (!region->isVisible()) continue;
@@ -1430,7 +1504,10 @@ std::optional<int> bf::runCommandLineEntry(int argc, char** argv, const bf::Vers
                     }
                 }
                 for (auto* panel : window.findChildren<QDockWidget*>()) {
-                    if (panel->isFloating() || panel->features() != QDockWidget::NoDockWidgetFeatures)
+                    if (panel->objectName() == "eegVideoPanel") {
+                        if (panel->isFloating() || panel->parentWidget() != signal ||
+                            panel->allowedAreas() != Qt::BottomDockWidgetArea) return "video_dock";
+                    } else if (panel->isFloating() || panel->features() != QDockWidget::NoDockWidgetFeatures)
                         return "floating_panel";
                 }
                 return {};
@@ -1468,8 +1545,8 @@ std::optional<int> bf::runCommandLineEntry(int argc, char** argv, const bf::Vers
                         const QString analysisProblem = regionError();
                         if (!analysisProblem.isEmpty()) return fail(locale + ":compact_analysis:" + analysisProblem);
                         auto* pages = window.findChild<QTabWidget*>("eegAnalysisTabs");
-                        if (!pages || pages->count() != 4) return fail("compact_analysis_tabs");
-                        for (int tab = 0; tab < pages->count(); ++tab) {
+                        if (!pages || pages->count() != 4 || pages->widget(3) != markerPage) return fail("compact_analysis_tabs");
+                        for (int tab = 0; tab < 3; ++tab) {
                             pages->setCurrentIndex(tab); settle();
                             const auto problem = analysisReachable(pages->currentWidget(), tab);
                             if (!problem.isEmpty()) return fail("compact_analysis:" + QString::number(tab) + ":" + problem);
@@ -1484,66 +1561,89 @@ std::optional<int> bf::runCommandLineEntry(int argc, char** argv, const bf::Vers
                 auto* toggle = window.findChild<QAction*>("eegToggleAnalysis");
                 if (!toggle || toggle->text() != i18n.text("app.view.analysis")) return fail("untranslated_action");
             }
+            const QPoint anchored = parameterPanel->pos();
+            const QRect playbackGeometry = bounds(bottom);
+            const QPointF gripCenter = grip->rect().center();
+            const QPointF globalCenter = grip->mapToGlobal(gripCenter.toPoint());
+            const QPointF delta(-65, -70);
+            QMouseEvent press(QEvent::MouseButtonPress, gripCenter, globalCenter,
+                              Qt::LeftButton, Qt::LeftButton, Qt::NoModifier);
+            QCoreApplication::sendEvent(grip, &press);
+            QMouseEvent drag(QEvent::MouseMove, gripCenter + delta, globalCenter + delta,
+                             Qt::NoButton, Qt::LeftButton, Qt::NoModifier);
+            QCoreApplication::sendEvent(grip, &drag);
+            QMouseEvent release(QEvent::MouseButtonRelease, gripCenter, globalCenter + delta,
+                                Qt::LeftButton, Qt::NoButton, Qt::NoModifier);
+            QCoreApplication::sendEvent(grip, &release);
+            settle();
+            if (parameterPanel->pos() != anchored + delta.toPoint() || bounds(bottom) != playbackGeometry
+                || !channelScroll->isVisible() || !accessible(progress))
+                return fail("parameter_drag");
+            window.resize(760, 560); settle();
+            if (!parameterPanel->parentWidget()->rect().contains(parameterPanel->geometry()) || !accessible(progress))
+                return fail("parameter_drag_resize");
+            auto* returnButton = window.findChild<QWidget*>("eegReturnParameters");
+            if (!returnButton || !returnButton->isVisible()) return fail("missing_dock_target");
+            const auto releaseAtDock = QPointF(returnButton->mapToGlobal(returnButton->rect().center()));
+            const auto floatingGrip = QPointF(grip->mapToGlobal(grip->rect().center()));
+            QMouseEvent grabFloating(QEvent::MouseButtonPress, gripCenter, floatingGrip,
+                                     Qt::LeftButton, Qt::LeftButton, Qt::NoModifier);
+            QCoreApplication::sendEvent(grip, &grabFloating);
+            QMouseEvent dragToDock(QEvent::MouseMove, gripCenter, releaseAtDock,
+                                   Qt::NoButton, Qt::LeftButton, Qt::NoModifier);
+            QCoreApplication::sendEvent(grip, &dragToDock);
+            QMouseEvent dropAtDock(QEvent::MouseButtonRelease, gripCenter, releaseAtDock,
+                                   Qt::LeftButton, Qt::NoButton, Qt::NoModifier);
+            QCoreApplication::sendEvent(grip, &dropAtDock);
+            settle();
+            if (returnButton->isVisible()) return fail("parameter_drag_back");
+            window.resize(1280, 800); settle();
+            if (const auto problem = regionError(); !problem.isEmpty()) return fail("parameter_reset:" + problem);
             const int oldBoundary = workspace->sizes().value(0);
-            workspace->setSizes({280, 560, 420});
+            workspace->setSizes({840, 420, 0});
             settle();
             if (workspace->sizes().value(0) == oldBoundary) {
-                workspace->setSizes({240, 400, 620});
+                workspace->setSizes({640, 620, 0});
                 settle();
             }
             if (workspace->sizes().value(0) == oldBoundary || !regionError().isEmpty()) return fail("splitter_resize");
             auto* analysisTabs = analysisPanel->findChild<QTabWidget*>();
-            if (!analysisTabs || analysisTabs->count() != 4) return fail("analysis_tabs");
-            for (int tab = 0; tab < 4; ++tab) {
+            if (!analysisTabs || analysisTabs->count() != 4 || analysisTabs->widget(3) != markerPage) return fail("analysis_tabs");
+            for (int tab = 0; tab < 3; ++tab) {
                 analysisTabs->setCurrentIndex(tab); settle();
                 if (analysisTabs->currentIndex() != tab || !analysisReachable(analysisTabs->currentWidget(), tab).isEmpty()
                     || !regionError().isEmpty()) return fail("analysis_tab_unreachable:" + QString::number(tab));
             }
-            analysisTabs->setCurrentIndex(0);
-            auto* filters = window.findChild<QWidget*>("eegFilterPanel");
-            if (!filters) return fail("filter_panel");
-            parameters->setCurrentIndex(1); settle();
-            for (int tab = 0; tab < parameters->count(); ++tab) {
-                parameters->setCurrentIndex(tab); settle();
-                if (!accessible(parameters->currentWidget())) return fail("parameter_tab_unreachable");
-                if (!window.findChild<QAction*>("eegToggleChannels")->isChecked()
-                    || !window.findChild<QAction*>("eegToggleMarkers")->isChecked())
-                    return fail("tab_switch_changes_visibility_preference");
-                for (int other = 0; other < parameters->count(); ++other)
-                    if (other != tab && parameters->widget(other)->isVisible()) return fail("parameter_tab_overlap");
+            analysisTabs->setCurrentIndex(3); settle();
+            if (!markerPage->isVisible() || analysisTabs->tabText(3) != i18n.text("app.marker.panel")) return fail("marker_tab_unreachable");
+            for (auto* button : markerPage->findChildren<QPushButton*>()) {
+                if (!button->isVisible()) continue;
+                analysisScroll->ensureWidgetVisible(button, 0, 4); settle();
+                if (!accessible(button)) return fail("marker_action_unreachable");
             }
-            if (parameters->tabText(0) != i18n.text("app.browser.channels")
-                || parameters->tabText(1) != i18n.text("app.processing.panel")
-                || parameters->tabText(2) != i18n.text("app.marker.panel")) return fail("parameter_tab_translation");
-            parameters->setCurrentIndex(1); settle();
+            analysisScroll->verticalScrollBar()->setValue(0); settle();
+            analysisTabs->setCurrentIndex(0); settle();
+            auto* target = window.findChild<QDoubleSpinBox*>("eegNotchFrequency_0");
+            if (!target) return fail("filter_channel_target_missing");
+            channelScroll->ensureWidgetVisible(target, 4, 4);
+            settle();
+            if (!accessible(target)) return fail("filter_channel_target_unreachable");
             if (!screenshotDir.isEmpty()) window.grab().save(QDir(screenshotDir).filePath("layout-processing.png"));
-            auto* channelFilters = window.findChild<bf::CollapsiblePanel*>("eegPerChannelFilters");
-            if (!channelFilters || channelFilters->isExpanded()) return fail("per_channel_default_expanded");
-            channelFilters->setExpanded(true); settle();
-            // Expander internals also contain buttons, including deliberately
-            // hidden headers. Check the two actual filter actions by identity.
-            for (const auto* name : {"eegApplyBandpassToSelected", "eegClearChannelBandpass"}) {
-                auto* button = filters->findChild<QPushButton*>(name);
-                if (!button) return fail("advanced_filter_button_missing:" + QString::fromLatin1(name));
-                processingScroll->ensureWidgetVisible(button, 0, 4); settle();
-                if (!accessible(button)) return fail("advanced_filter_unreachable:" + button->objectName());
-            }
+            if (window.findChild<QAction*>("eegToggleMarkers") || !window.findChild<QWidget*>("eegCpuUsage")
+                || !window.findChild<QWidget*>("eegMemoryUsage")) return fail("analysis_menu_or_resources");
             const auto panelVisible = [&](const QString& suffix, QWidget* panel) {
-                return suffix == "Channels" ? parameters->isTabVisible(0)
-                    : suffix == "Markers" ? parameters->isTabVisible(2) : panel->isVisible();
+                return !(suffix == "Channels" ? parameterPanel : panel)->isHidden();
             };
-            for (const QString& suffix : {QString("Channels"), QString("Markers"), QString("Analysis"), QString("Video")}) {
+            for (const QString& suffix : {QString("Channels"), QString("Analysis"), QString("Video")}) {
                 const QString panelName = suffix == "Channels" ? "eegChannelPanel"
-                    : suffix == "Markers" ? "eegMarkerPanel" : "eeg" + suffix + "Panel";
+                    : "eeg" + suffix + "Panel";
                 auto* panel = window.findChild<QWidget*>(panelName);
                 auto* action = window.findChild<QAction*>("eegToggle" + suffix);
                 if (!panel || !action) return fail("missing_toggle:" + suffix);
                 const bool initial = panelVisible(suffix, panel);
-                const int initialWaveformWidth = waveform->width();
                 action->trigger(); settle();
-                if (suffix == "Analysis" && !panel->isVisible()
-                    && (analysis->isVisible() || waveform->width() <= initialWaveformWidth))
-                    return fail("hidden_analysis_keeps_empty_column");
+                if (suffix == "Analysis" && (accessible(markerPage) || !accessible(grip)))
+                    return fail("analysis_toggle_did_not_hide_combined_panel");
                 if (panelVisible(suffix, panel) == initial || action->isChecked() != panelVisible(suffix, panel))
                     return fail("toggle_visibility:" + suffix);
                 if (suffix == "Video" && panel->isVisible()
@@ -1562,14 +1662,14 @@ std::optional<int> bf::runCommandLineEntry(int argc, char** argv, const bf::Vers
                 action->trigger(); settle();
                 if (panelVisible(suffix, panel) != initial || action->isChecked() != initial) return fail("toggle_restore:" + suffix);
             }
-            const QStringList hiddenSuffixes{"Channels", "Markers", "Analysis"};
+            const QStringList hiddenSuffixes{"Channels", "Analysis"};
             for (const QString& suffix : hiddenSuffixes) window.findChild<QAction*>("eegToggle" + suffix)->trigger();
             settle();
             window.showFileOpenResult(result); // A seek response must preserve user panel choices.
             settle();
             for (const QString& suffix : hiddenSuffixes) {
                 const QString name = suffix == "Channels" ? "eegChannelPanel"
-                    : suffix == "Markers" ? "eegMarkerPanel" : "eegAnalysisPanel";
+                    : "eegAnalysisPanel";
                 auto* panel = window.findChild<QWidget*>(name);
                 auto* action = window.findChild<QAction*>("eegToggle" + suffix);
                 if (panelVisible(suffix, panel) || action->isChecked()) return fail("seek_restores_hidden_panel:" + suffix);
@@ -1579,16 +1679,14 @@ std::optional<int> bf::runCommandLineEntry(int argc, char** argv, const bf::Vers
             if (!regionError().isEmpty()) return fail("layout_after_toggles");
             if (!screenshotDir.isEmpty()) {
                 if (!i18n.loadLocale("zh_CN", &error)) return fail(error);
-                channelFilters->setExpanded(false);
-                parameters->setCurrentIndex(1);
                 auto preview = window.processingViewState();
                 preview.globalBandpassEnabled = true;
                 preview.notchEnabled = true;
                 window.setProcessingViewStateForBrowser(preview);
-                analysisTabs->setCurrentIndex(3);
+                analysisTabs->setCurrentIndex(2);
                 window.resize(1440, 900); settle();
                 window.resize(1440, 900); settle();
-                processingScroll->verticalScrollBar()->setValue(0);
+                channelScroll->verticalScrollBar()->setValue(0);
                 settle();
                 window.grab().save(QDir(screenshotDir).filePath("workspace-coherence.png"));
                 for (auto* menu : window.findChildren<QMenu*>()) {
@@ -2375,7 +2473,7 @@ std::optional<int> bf::runCommandLineEntry(int argc, char** argv, const bf::Vers
             const bf::plot::Margins margins = bf::plot::kWaveformMargins;
             const QRectF area = bf::plot::plotArea(widget, margins);
             const int textHeight = QFontMetrics(widget.font()).height();
-            const QRgb waveformBackground = QColor("#FFFFFF").rgba();
+            const QRgb waveformBackground = bf::plot::eegPalette(false).background.rgba();
             const auto countTextPixels = [&](const QImage& image, int x0, int x1, int y0, int y1) {
                 int count = 0;
                 for (int y = std::max(0, y0); y < std::min(image.height(), y1); ++y) {

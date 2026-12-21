@@ -30,6 +30,35 @@
       <source>app.menu.theme</source>
       <translation>主题</translation>
     </message>
+    <message><source>app.menu.tools</source><translation>工具</translation></message>
+    <message><source>app.sleep.title</source><translation>睡眠分析</translation></message>
+    <message><source>app.pro.locked_feature</source><translation>{feature}（Pro 解锁）</translation></message>
+    <message><source>app.menu.help</source><translation>帮助</translation></message>
+    <message><source>app.help.guide</source><translation>功能指南</translation></message>
+    <message><source>app.help.about</source><translation>关于与联系</translation></message>
+    <message><source>app.help.close</source><translation>关闭</translation></message>
+    <message><source>app.help.version</source><translation>软件版本 {version}</translation></message>
+    <message><source>app.help.description</source><translation>BoundFree-EEG/ECoG 是面向科研的头皮脑电（EEG）和皮层脑电（ECoG）采集和分析软件，支持实时查看、文件回放、信号处理、标注和同步视频。</translation></message>
+    <message><source>app.help.support</source><translation>联系与支持</translation></message>
+    <message><source>app.help.email</source><translation>技术支持与授权咨询</translation></message>
+    <message><source>app.help.feedback</source><translation>在项目反馈页报告问题</translation></message>
+    <message><source>app.help.feedback_hint</source><translation>反馈时请附上软件版本和复现步骤。请勿在公开问题中上传原始脑电、受试者信息或许可证。</translation></message>
+    <message><source>app.help.topic.files</source><translation>文件与回放</translation></message>
+    <message><source>app.help.body.files</source><translation>从「文件」打开脑电数据文件或设备录制文件夹。打开包含多路数据流的录制后，可选择需要查看的数据流。&#10;使用波形下方的播放、倍速和进度控件回放。暂停时可拖动波形查看前后片段。</translation></message>
+    <message><source>app.help.topic.waveform</source><translation>波形浏览</translation></message>
+    <message><source>app.help.body.waveform</source><translation>在波形上方调整时间窗和幅值。勾选「自动幅值」可让显示随信号调整。&#10;在波形区域，Ctrl＋滚轮缩放时间，Shift＋滚轮调节显示幅值，普通滚轮浏览通道。这些显示操作不会改动原始数据。</translation></message>
+    <message><source>app.help.topic.channels</source><translation>通道与滤波</translation></message>
+    <message><source>app.help.body.channels</source><translation>在「通道」面板勾选需要显示的通道。每行可独立设置低通、高通及陷波的频率和开关。陷波最高可设为基频的 50 倍，只应用低于奈奎斯特频率的谐波。&#10;「工具 → 波形预览设置」用于选择原始或处理后的显示来源、参考方式及处理模式。基础版支持滤波预览。</translation></message>
+    <message><source>app.help.topic.analysis</source><translation>频谱与相干性</translation></message>
+    <message><source>app.help.body.analysis</source><translation>「分析」面板使用当前波形时间窗和预览数据。功率谱密度用于查看功率在频率上的分布，也可切换至 FFT 幅值谱。STFT 时频图用于观察频率成分随时间的变化。&#10;相干性用于比较两通道在不同频率上的关联程度。在相应页签选择通道，并按需要调整频率显示范围。&#10;具备 ICA 权益后，可从「工具 → ICA 成分分离」打开独立工作区，使用文件、原始波形片段或设备数据。</translation></message>
+    <message><source>app.help.body.markers</source><translation>在「分析 → 事件标注」开启「标注模式」，点击波形并输入事件标签。也可在此查看时间、修改标签、删除标注或导出标注 CSV。&#10;导出脑电片段时，所选区间内的标注会一起保存。</translation></message>
+    <message><source>app.help.topic.device</source><translation>设备与录制</translation></message>
+    <message><source>app.help.body.device</source><translation>从「设备」打开连接窗口，选择模拟器或与设备匹配的连接方式。连接后可实时查看波形。&#10;使用录制控件选择保存位置并开始录制。暂停查看只冻结显示，采集和原始录制仍会继续。停止录制并保存后，可从「文件」打开录制文件夹回放。</translation></message>
+    <message><source>app.help.topic.export</source><translation>数据导出与 Pro</translation></message>
+    <message><source>app.help.body.export</source><translation>打开「文件 → 导出片段」，选择起止时间、输出格式（EDF、HDF5 或 CSV）和数据类型，再选择保存位置。默认导出原始数据。&#10;滤波数据导出属于 Pro 功能。未激活时该选项灰显。可在「帮助 → 激活 Pro」中使用独立的 Pro 许可证。波形预览、分析和原始导出仍可使用。</translation></message>
+    <message><source>app.help.body.video</source><translation>从「文件」打开同步视频。「偏移」填写视频第一帧对应的脑电时间（秒）。例如视频比脑电晚 2 秒开始，填 +2；早 2 秒开始，填 −2。点击「应用」完成对齐。视频位置和倍速跟随脑电回放。&#10;拖动「视频同步」的标题栏或点击「弹出」可打开独立窗口。将标题栏拖回波形下方，或点击「归位」恢复停靠。</translation></message>
+    <message><source>app.help.topic.interface</source><translation>界面与资源监控</translation></message>
+    <message><source>app.help.body.interface</source><translation>从「视图」显示或隐藏通道、分析和视频面板。「语言」和「主题」分别切换界面语言及亮色、暗色外观。&#10;波形工具栏旁的 CPU 和内存条显示整机用量。用量不超过 50% 为绿色，超过 50% 至 80% 为橙色，超过 80% 为红色。资源持续偏高时，可缩短显示时间窗或暂停不需要的分析。</translation></message>
     <message>
       <source>app.theme.light</source>
       <translation>亮色</translation>
@@ -101,10 +130,6 @@
     <message>
       <source>app.browser.amplitude</source>
       <translation>幅值</translation>
-    </message>
-    <message>
-      <source>app.browser.first_channel</source>
-      <translation>首通道</translation>
     </message>
     <message>
       <source>app.browser.channels</source>
@@ -391,6 +416,7 @@
     </message>
     <message><source>app.playback.play</source><translation>播放</translation></message>
     <message><source>app.playback.pause</source><translation>暂停</translation></message>
+    <message><source>app.processing.move_panel</source><translation>拖动手柄移动，拖回右下角停靠。也可双击手柄或按 Home 恢复。</translation></message>
     <message><source>app.playback.speed</source><translation>倍速</translation></message>
     <message><source>app.marker.mode</source><translation>标注模式</translation></message>
     <message><source>app.marker.mode_tooltip</source><translation>点击波形添加事件标注</translation></message>
@@ -403,6 +429,10 @@
     <message><source>app.marker.export</source><translation>导出 CSV</translation></message>
     <message><source>app.marker.add_title</source><translation>添加标注</translation></message>
     <message><source>app.marker.add_prompt</source><translation>时间：{time} 秒；请输入标签（可留空）</translation></message>
+    <message><source>app.video.dock</source><translation>归位</translation></message>
+    <message><source>app.video.undock</source><translation>弹出</translation></message>
+    <message><source>app.video.hide</source><translation>隐藏视频面板</translation></message>
+    <message><source>app.video.drag_hint</source><translation>拖动标题栏移动视频窗口。拖回波形下方即可归位。</translation></message>
     <message><source>app.video.panel</source><translation>视频同步</translation></message>
     <message><source>app.video.open</source><translation>打开视频</translation></message>
     <message><source>app.video.offset</source><translation>偏移</translation></message>
@@ -427,6 +457,20 @@
     <message><source>app.record.status</source><translation>REC {elapsed}；样本 {samples}；丢弃 {dropped}</translation></message>
     <message><source>app.record.low_disk</source><translation>磁盘空间低于 500 MiB；REC {elapsed}；样本 {samples}；丢弃 {dropped}</translation></message>
     <message><source>app.export.action</source><translation>导出片段</translation></message>
+    <message><source>app.export.format</source><translation>输出格式</translation></message>
+    <message><source>app.export.data</source><translation>输出数据</translation></message>
+    <message><source>app.export.raw</source><translation>原始数据</translation></message>
+    <message><source>app.export.filtered</source><translation>滤波数据</translation></message>
+    <message><source>app.export.format_mismatch</source><translation>文件扩展名需与所选的 {format} 格式一致。</translation></message>
+    <message><source>app.signal.preview_settings</source><translation>波形预览设置</translation></message>
+    <message><source>app.pro.activate</source><translation>激活 Pro</translation></message>
+    <message><source>app.pro.activated</source><translation>Pro 已激活。</translation></message>
+    <message><source>app.pro.unconfigured</source><translation>此安装包暂不支持激活 Pro。请联系管理员获取支持 Pro 授权的安装包。</translation></message>
+    <message><source>error.export.pro_required</source><translation>Pro 版本功能</translation></message>
+    <message><source>error.analysis.pro_required</source><translation>Pro 版本功能</translation></message>
+    <message><source>app.brand.wordmark</source><translation>BoundFree</translation></message>
+    <message><source>app.ica.title</source><translation>ICA 成分分离</translation></message>
+    <message><source>app.ica.use_browser</source><translation>使用当前波形的原始片段</translation></message>
     <message><source>app.export.title</source><translation>导出 EEG 片段</translation></message>
     <message><source>app.export.start</source><translation>开始时间（秒）</translation></message>
     <message><source>app.export.end</source><translation>结束时间（秒）</translation></message>
@@ -444,11 +488,11 @@
     <message><source>error.export.unsupported_format</source><translation>导出路径 {path} 的格式 {suffix} 不受支持</translation></message>
     <message><source>error.export.busy</source><translation>已有导出任务正在运行</translation></message>
     <message><source>error.export.failed</source><translation>片段导出到 {path} 失败：{reason}</translation></message>
-    <message><source>app.license.title</source><translation>BoundFree EEG 离线授权</translation></message>
+    <message><source>app.license.title</source><translation>BoundFree-EEG/ECoG 离线授权</translation></message>
     <message><source>app.license.prompt</source><translation>机器码：{machine_id}&#10;&#10;当前状态：{error}&#10;&#10;请输入离线许可证：</translation></message>
     <message><source>app.license.save_failed</source><translation>许可证有效，但无法保存授权文件。</translation></message>
     <message><source>app.license.activated</source><translation>离线授权已激活。</translation></message>
-    <message><source>app.activation.title</source><translation>激活 BoundFree EEG</translation></message>
+    <message><source>app.activation.title</source><translation>激活 BoundFree-EEG/ECoG</translation></message>
     <message><source>app.activation.revoked_on_server</source><translation>本机授权已被管理员停用，需要重新激活才能继续使用。</translation></message>
     <message><source>app.activation.machine_id_label</source><translation>本机机器码</translation></message>
     <message><source>app.activation.copy</source><translation>复制</translation></message>
@@ -539,14 +583,6 @@
       <translation>频率上限</translation>
     </message>
     <message>
-      <source>app.analysis.input_signal</source>
-      <translation>输入信号</translation>
-    </message>
-    <message>
-      <source>app.analysis.preprocessing_hint</source>
-      <translation>预处理设置见左侧“信号预处理”</translation>
-    </message>
-    <message>
       <source>app.processing.notch_summary</source>
       <translation>陷波 {frequencies} Hz</translation>
     </message>
@@ -581,10 +617,6 @@
     <message>
       <source>app.signal.mode_hint</source>
       <translation>切换波形与分析的数据来源；保留滤波和重参考设置。</translation>
-    </message>
-    <message>
-      <source>app.signal.raw_hint</source>
-      <translation>当前使用原始数据，未应用重参考或滤波；处理设置已保留。</translation>
     </message>
     <message>
       <source>app.export.choose_path</source>
@@ -2323,5 +2355,22 @@ Ctrl＋滚轮：围绕指针缩放时间；Shift＋滚轮：缩放幅值；普�
     <message><source>app.device.wifi_power_notice</source><translation>16 通道需带扩展板上电。通道数在上电时确定，插拔扩展板后需断电重启。</translation></message>
     <message><source>error.device.rt_bci_unrecognized_stream</source><translation>无法识别数据流。请检查设备，或在高级设置中强制通道数后重试。</translation></message>
     <message><source>error.device.channel_count_adjusted</source><translation>检测到的通道数与强制值不同，已使用检测结果。</translation></message>
-  </context>
+    <message><source>app.browser.display_channels</source><translation>波形显示通道</translation></message>
+    <message><source>app.processing.global_reference</source><translation>全局重参考</translation></message>
+    <message><source>app.processing.filter_scope</source><translation>滤波范围</translation></message>
+    <message><source>app.processing.global_filter_scope_hint</source><translation>勾选后将本行滤波应用于全部通道。取消勾选即可恢复逐通道设置。</translation></message>
+    <message><source>app.processing.all_channels</source><translation>全部通道</translation></message>
+    <message><source>app.processing.checked_channels</source><translation>仅勾选通道</translation></message>
+    <message><source>app.processing.scoped_bandpass</source><translation>带通滤波</translation></message>
+    <message><source>app.processing.checked_scope_summary</source><translation>滤波范围：{count} 个勾选通道</translation></message>
+    <message><source>app.processing.highpass</source><translation>高通</translation></message>
+  <message><source>app.processing.lowpass</source><translation>低通</translation></message>
+  <message><source>app.processing.channel_notch</source><translation>陷波</translation></message>
+  <message><source>app.processing.max_multiple</source><translation>最高倍数</translation></message>
+  <message><source>app.processing.channel_invalid</source><translation>频率须低于 {nyquist} Hz。高通和低通同时启用时，高通截止频率须低于低通截止频率。</translation></message>
+  <message><source>app.processing.return_panel</source><translation>恢复停靠</translation></message>
+  <message><source>app.resource.cpu</source><translation>CPU</translation></message>
+  <message><source>app.resource.memory</source><translation>内存</translation></message>
+  <message><source>app.resource.system_usage</source><translation>整机 CPU 和物理内存占用率，每秒更新。</translation></message>
+</context>
 </TS>

@@ -28,28 +28,28 @@
 #include <utility>
 
 namespace bf {
+namespace {
+constexpr int kWelchSpectrumMode = 0;
+constexpr int kFftSpectrumMode = 1;
+
+struct StftResolution {
+    const char* textKey;
+    int windowMultiplier;
+};
+constexpr std::array<StftResolution, 3> kStftResolutions{{
+    {"app.analysis.high_time", 1},
+    {"app.analysis.balanced", 2},
+    {"app.analysis.high_frequency", 4},
+}};
+}
 
 AnalysisPanel::AnalysisPanel(QDockWidget* dock, I18nService* i18n) : QWidget(dock), dock_(dock), i18n_(i18n) {
     analysisTabs_ = new QTabWidget(dock);
     analysisTabs_->setObjectName("eegAnalysisTabs");
+    analysisTabs_->setUsesScrollButtons(true);
     auto* analysisLayout = new QVBoxLayout(this);
     analysisLayout->setContentsMargins(4, 4, 4, 4);
-    analysisLayout->setSpacing(8);
-    analysisHeading_ = new QLabel(this);
-    analysisHeading_->setObjectName("eegAnalysisHeading");
-    auto headingFont = analysisHeading_->font(); headingFont.setBold(true);
-    analysisHeading_->setFont(headingFont);
-    analysisLayout->addWidget(analysisHeading_);
     analysisLayout->addWidget(analysisTabs_, 1);
-    analysisInputSummary_ = new QLabel(this);
-    analysisInputSummary_->setObjectName("eegAnalysisInputSummary");
-    analysisInputSummary_->setWordWrap(true);
-    analysisInputSummary_->setTextFormat(Qt::PlainText);
-    analysisInputSummary_->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Preferred);
-    analysisLayout->addWidget(analysisInputSummary_);
-    selectionButton_=new ActionButton(this);selectionButton_->setObjectName("signalSendToSeparation");
-    selectionButton_->hide(); // Workspace navigation already opens the same current-selection snapshot.
-    connect(selectionButton_,&QPushButton::clicked,this,[this]{if(sendSelectionRequested)sendSelectionRequested();});
     auto* analysisScroll=new QScrollArea(dock);analysisScroll->setObjectName("signalAnalysisScroll");
     analysisScroll->setWidgetResizable(true);analysisScroll->setFrameShape(QFrame::NoFrame);
     analysisScroll->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);analysisScroll->setMinimumSize(180,100);
@@ -108,7 +108,9 @@ AnalysisPanel::AnalysisPanel(QDockWidget* dock, I18nService* i18n) : QWidget(doc
     auto* psdControls = new ControlFlowLayout(nullptr);
     psdChannelCombo_ = new ChoiceBox(psdPage);
     psdModeCombo_ = new ChoiceBox(psdPage);
+    psdModeCombo_->setObjectName("eegPsdMode");
     psdDbCheck_ = new CheckOption(psdPage);
+    psdDbCheck_->setObjectName("eegPsdDb");
     psdFmaxSpin_ = new QSpinBox(psdPage);
     psdFmaxSpin_->setRange(5, 500);
     psdFmaxSpin_->setValue(100);
@@ -137,6 +139,9 @@ AnalysisPanel::AnalysisPanel(QDockWidget* dock, I18nService* i18n) : QWidget(doc
     auto* stftControls = new ControlFlowLayout(nullptr);
     stftChannelCombo_ = new ChoiceBox(stftPage);
     stftResolutionCombo_ = new ChoiceBox(stftPage);
+    stftResolutionCombo_->setObjectName("eegStftResolution");
+    for (const auto& resolution : kStftResolutions)
+        stftResolutionCombo_->addItem(i18n_->text(resolution.textKey), resolution.windowMultiplier);
     stftFmaxSpin_ = new QSpinBox(stftPage);
     stftFmaxSpin_->setRange(5, 500);
     stftFmaxSpin_->setValue(100);
@@ -153,32 +158,9 @@ AnalysisPanel::AnalysisPanel(QDockWidget* dock, I18nService* i18n) : QWidget(doc
     addFooter(stftPage, stftLayout, 1);
     analysisTabs_->addTab(stftPage, QString());
 
-    auto* trendPage = new QWidget(analysisTabs_);
-    stftResolutionCombo_->addItem(QString());
-    stftResolutionCombo_->addItem(QString());
-    stftResolutionCombo_->addItem(QString());
-    auto* trendLayout = new QVBoxLayout(trendPage);
-    addHeader(trendPage, trendLayout, 2);
-    auto* trendControls = new ControlFlowLayout(nullptr);
-    trendChannelCombo_ = new ChoiceBox(trendPage);
-    trendEpochSpin_ = new QDoubleSpinBox(trendPage);
-    trendEpochSpin_->setRange(0.5, 30.0);
-    trendEpochSpin_->setValue(1.0);
-    trendEpochSpin_->setSuffix(" s");
-    trendControls->addWidget(trendChannelCombo_);
-    trendControls->addWidget(trendEpochSpin_);
-    trendWidget_ = new BandTrendWidget(trendPage);
-    trendWidget_->setObjectName("eegAnalysisPlot_2");
-    trendWidget_->setMinimumSize(180, 160);
-    trendWidget_->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Expanding);
-    trendLayout->addLayout(trendControls);
-    trendLayout->addWidget(trendWidget_, 1);
-    addFooter(trendPage, trendLayout, 2);
-    analysisTabs_->addTab(trendPage, QString());
-
     auto* coherencePage = new QWidget(analysisTabs_);
     auto* coherenceLayout = new QVBoxLayout(coherencePage);
-    addHeader(coherencePage, coherenceLayout, 3);
+    addHeader(coherencePage, coherenceLayout, 2);
     auto* coherenceControls = new ControlFlowLayout(nullptr);
     coherenceACombo_ = new ChoiceBox(coherencePage);
     coherenceBCombo_ = new ChoiceBox(coherencePage);
@@ -201,7 +183,7 @@ AnalysisPanel::AnalysisPanel(QDockWidget* dock, I18nService* i18n) : QWidget(doc
     labeledControl(coherenceBLabel_, coherenceBCombo_);
     labeledControl(coherenceFmaxLabel_, coherenceFmaxSpin_);
     coherenceWidget_ = new SpectrumWidget(coherencePage);
-    coherenceWidget_->setObjectName("eegAnalysisPlot_3");
+    coherenceWidget_->setObjectName("eegAnalysisPlot_2");
     coherenceWidget_->setMinimumSize(180, 160);
     coherenceWidget_->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Expanding);
     coherenceSummaryLabel_ = new AnalysisSummaryLabel(coherencePage);
@@ -209,11 +191,11 @@ AnalysisPanel::AnalysisPanel(QDockWidget* dock, I18nService* i18n) : QWidget(doc
     coherenceSummaryLabel_->setSizePolicy(QSizePolicy::Preferred, QSizePolicy::Minimum);
     coherenceLayout->addLayout(coherenceControls);
     coherenceLayout->addWidget(coherenceWidget_, 1);
-    addFooter(coherencePage, coherenceLayout, 3, coherenceSummaryLabel_);
+    addFooter(coherencePage, coherenceLayout, 2, coherenceSummaryLabel_);
     analysisTabs_->addTab(coherencePage, QString());
 
     for (auto* combo : {psdChannelCombo_, psdModeCombo_, stftChannelCombo_, stftResolutionCombo_,
-                        trendChannelCombo_, coherenceACombo_, coherenceBCombo_}) {
+                        coherenceACombo_, coherenceBCombo_}) {
         combo->setSizeAdjustPolicy(QComboBox::AdjustToContents);
         combo->setMinimumContentsLength(6);
     }
@@ -221,16 +203,42 @@ AnalysisPanel::AnalysisPanel(QDockWidget* dock, I18nService* i18n) : QWidget(doc
     analysisService_ = new AnalysisService(this);
     connect(analysisService_, &AnalysisService::completed, this, &AnalysisPanel::handleAnalysisCompleted);
     connect(analysisService_, &AnalysisService::failed, this, &AnalysisPanel::handleAnalysisFailed);
-    connect(analysisTabs_, &QTabWidget::currentChanged, this, [this](int) { requestRefresh(); });
+    connect(analysisTabs_, &QTabWidget::currentChanged, this, [this](int page) {
+        const bool markers = analysisTabs_->widget(page) == markerPage_;
+        for (int index = 0; index < static_cast<int>(analysisPages_.size()); ++index) {
+            auto* plotPage = analysisTabs_->widget(index);
+            plotPage->setSizePolicy(QSizePolicy::Preferred, markers ? QSizePolicy::Ignored : QSizePolicy::Preferred);
+        }
+        analysisTabs_->updateGeometry();
+        if (markers) {
+            analysisService_->cancel();
+            analysisRequestPending_ = false;
+        } else {
+            requestRefresh();
+        }
+    });
     const auto reanalyze = [this]() { if (!refreshingAnalysisControls_) requestRefresh(); };
-    for (QComboBox* combo : {psdChannelCombo_, psdModeCombo_, stftChannelCombo_, stftResolutionCombo_, trendChannelCombo_, coherenceACombo_, coherenceBCombo_}) {
+    const auto updateDbVisibility = [this](int mode) {
+        psdDbCheck_->setVisible(mode == kWelchSpectrumMode);
+    };
+    updateDbVisibility(psdModeCombo_->currentIndex());
+    connect(psdModeCombo_, qOverload<int>(&QComboBox::currentIndexChanged), this,
+        [updateDbVisibility, reanalyze](int mode) {
+            updateDbVisibility(mode);
+            reanalyze();
+        });
+    for (QComboBox* combo : {psdChannelCombo_, stftChannelCombo_, stftResolutionCombo_, coherenceACombo_, coherenceBCombo_}) {
         connect(combo, qOverload<int>(&QComboBox::currentIndexChanged), this, reanalyze);
     }
     for (QSpinBox* spin : {psdFmaxSpin_, stftFmaxSpin_, coherenceFmaxSpin_}) {
         connect(spin, qOverload<int>(&QSpinBox::valueChanged), this, reanalyze);
     }
     connect(psdDbCheck_, &QCheckBox::toggled, this, reanalyze);
-    connect(trendEpochSpin_, qOverload<double>(&QDoubleSpinBox::valueChanged), this, reanalyze);
+}
+
+void AnalysisPanel::addMarkerPage(QWidget* page) {
+    markerPage_ = page;
+    analysisTabs_->addTab(page, i18n_->text("app.marker.panel"));
 }
 
 void AnalysisPanel::setInputProvider(InputProvider provider) {
@@ -241,11 +249,6 @@ AnalysisInputContext AnalysisPanel::currentInput() const {
     return inputProvider_ ? inputProvider_() : AnalysisInputContext{};
 }
 
-void AnalysisPanel::refreshInputSummary() {
-    if (analysisInputSummary_ == nullptr) return;
-    analysisInputSummary_->setText(currentInput().inputSummary);
-}
-
 void AnalysisPanel::refreshInputControls() {
     if (analysisTabs_ == nullptr) {
         return;
@@ -253,7 +256,7 @@ void AnalysisPanel::refreshInputControls() {
     refreshingAnalysisControls_ = true;
     const AnalysisInputContext input = currentInput();
     const QStringList names = input.signal != nullptr ? input.signal->channelNames : QStringList{};
-    for (QComboBox* combo : {psdChannelCombo_, stftChannelCombo_, trendChannelCombo_, coherenceACombo_, coherenceBCombo_}) {
+    for (QComboBox* combo : {psdChannelCombo_, stftChannelCombo_, coherenceACombo_, coherenceBCombo_}) {
         const int selected = combo->currentIndex();
         combo->clear();
         combo->addItems(names);
@@ -272,14 +275,14 @@ void AnalysisPanel::refreshInputControls() {
 }
 
 void AnalysisPanel::requestRefresh(bool background) {
-    if (analysisService_ == nullptr || refreshingAnalysisControls_) {
+    if (analysisService_ == nullptr || refreshingAnalysisControls_ || dock_->isHidden()) {
         return;
     }
     // provider 每次请求现算输入；signal 只在本次调用内使用，样本由 AnalysisRequest 复制。
     const AnalysisInputContext input = currentInput();
     if (input.signal == nullptr || input.requestBlocked) return;
     const int currentTab = analysisTabs_->currentIndex();
-    if (currentTab < 0 || currentTab >= 4) return;
+    if (currentTab < 0 || currentTab >= static_cast<int>(analysisPages_.size())) return;
     // Automatic playback updates must let an expensive analysis finish. User
     // changes still supersede work immediately via a new generation.
     if (background && requestedAnalysisPage_ == currentTab && analysisRequestPending_) return;
@@ -291,7 +294,7 @@ void AnalysisPanel::requestRefresh(bool background) {
     const double end = input.windowEnd;
     const auto window=signalWindowRange(signal,start,end);
     if (currentTab == 0) {
-        request.kind = psdModeCombo_->currentIndex() == 1 ? AnalysisKind::Fft : AnalysisKind::Psd;
+        request.kind = psdModeCombo_->currentIndex() == kFftSpectrumMode ? AnalysisKind::Fft : AnalysisKind::Psd;
         request.channel = psdChannelCombo_->currentIndex();
         request.fmax = psdFmaxSpin_->value();
     } else if (currentTab == 1) {
@@ -299,12 +302,7 @@ void AnalysisPanel::requestRefresh(bool background) {
         request.channel = stftChannelCombo_->currentIndex();
         request.fmax = stftFmaxSpin_->value();
         const int base = std::max(16, static_cast<int>(request.fs / 2.0));
-        const int factors[] = {1, 2, 4};
-        request.nperseg = base * factors[std::clamp(stftResolutionCombo_->currentIndex(), 0, 2)];
-    } else if (currentTab == 2) {
-        request.kind = AnalysisKind::BandTrend;
-        request.channel = trendChannelCombo_->currentIndex();
-        request.epochSamples = std::max(2, static_cast<int>(trendEpochSpin_->value() * request.fs));
+        request.nperseg = base * std::max(1, stftResolutionCombo_->currentData().toInt());
     } else {
         request.kind = AnalysisKind::Coherence;
         request.channel = coherenceACombo_->currentIndex();
@@ -377,7 +375,7 @@ void AnalysisPanel::invalidate() {
     requestedAnalysisPage_ = -1;
     analysisRequestPending_ = false;
     pendingAnalysis_ = {};
-    for (int index = 0; index < 4; ++index) {
+    for (int index = 0; index < static_cast<int>(analysisPages_.size()); ++index) {
         analysisPages_[index] = {};
         if (analysisStatusLabels_[index] != nullptr) {
             analysisStatusLabels_[index]->setProperty("analysisGeneration", 0);
@@ -391,7 +389,6 @@ void AnalysisPanel::invalidate() {
 void AnalysisPanel::clearAnalysisPlot(int page) {
     if (page == 0) spectrumWidget_->setSpectrum({}, {}, {});
     else if (page == 1) spectrogramWidget_->setSpectrogram({});
-    else if (page == 2) trendWidget_->setTrend({}, {});
     else coherenceWidget_->setSpectrum({}, {}, {}, true);
     if (analysisSummaryLabels_[page] != nullptr) analysisSummaryLabels_[page]->clear();
 }
@@ -401,7 +398,7 @@ void AnalysisPanel::refreshAnalysisPage(int index) {
     const auto& page = analysisPages_[index];
     const QString titleKey = index == 0
         ? (page.kind == AnalysisKind::Fft ? "app.analysis.fft" : "app.analysis.psd")
-        : (index == 1 ? "app.analysis.stft" : (index == 2 ? "app.analysis.trend" : "app.analysis.coherence"));
+        : (index == 1 ? "app.analysis.stft" : "app.analysis.coherence");
     analysisTitleLabels_[index]->setText(i18n_->text(titleKey));
     QString stateText;
     switch (page.state) {
@@ -442,14 +439,12 @@ void AnalysisPanel::refreshAnalysisPage(int index) {
     QString yLabel;
     if (index == 0) yLabel = analysisUnitLabel(page.kind,page.unit,page.asDb);
     else if (index == 1) yLabel = i18n_->text("app.analysis.frequency");
-    else if (index == 2) yLabel = analysisUnitLabel(AnalysisKind::BandTrend,page.unit,false);
     else yLabel = i18n_->text("app.analysis.coherence");
     const QString empty = QString();
     if (index == 0) spectrumWidget_->setAxisLabels(i18n_->text("app.analysis.frequency"), yLabel, empty);
     else if (index == 1) spectrogramWidget_->setLabels(i18n_->text(titleKey), i18n_->text("app.analysis.time"), yLabel, empty);
-    else if (index == 2) trendWidget_->setAxisLabels(i18n_->text("app.analysis.time"), yLabel, empty);
     else coherenceWidget_->setAxisLabels(i18n_->text("app.analysis.frequency"), yLabel, empty);
-    const std::array<QWidget*, 4> plots{spectrumWidget_, spectrogramWidget_, trendWidget_, coherenceWidget_};
+    const std::array<QWidget*, 3> plots{spectrumWidget_, spectrogramWidget_, coherenceWidget_};
     plots[index]->setLocale(i18n_->qlocale());
 }
 
@@ -482,11 +477,7 @@ void AnalysisPanel::handleAnalysisCompleted(int generation, const AnalysisResult
             });
         break;
     case AnalysisKind::BandTrend:
-        valid = finiteVector(result.trend.times) && result.trend.powers.size() == dsp::eegBands().size()
-            && std::all_of(result.trend.powers.begin(), result.trend.powers.end(), [&](const auto& row) {
-                return row.size() == result.trend.times.size() && finiteVector(row);
-            });
-        break;
+        return;
     }
     QWidget* surface = analysisTabs_->widget(requestedAnalysisPage_);
     const bool updatesEnabled = surface->updatesEnabled();
@@ -545,10 +536,7 @@ void AnalysisPanel::renderAnalysisResult(int index) {
         break;
     }
     case AnalysisKind::BandTrend:
-        trendWidget_->setTrend(result.trend.times, result.trend.powers);
-        analysisSummaryLabels_[2]->setText(analysisUnitLabel(AnalysisKind::BandTrend,page.unit,false));
         break;
-
     case AnalysisKind::Coherence: {
         coherenceWidget_->setSpectrum(result.spectrum, i18n_->text("app.analysis.coherence"), i18n_->text("app.analysis.coherence"), true);
         std::vector<double> values;
@@ -592,41 +580,36 @@ void AnalysisPanel::handleAnalysisFailed(int generation, const QString& code, co
 void AnalysisPanel::retranslateUi() {
     // 重译控件文本不能触发新的分析请求：与 MainWindow 原有的守卫一致。
     const QScopedValueRollback<bool> analysisTranslationGuard(refreshingAnalysisControls_, true);
-    analysisHeading_->setText(i18n_->text("app.analysis.panel"));
-    selectionButton_->setText(i18n_->text("app.signal.separate_selection"));
     coherenceALabel_->setText(i18n_->text("app.analysis.channel_a"));
     coherenceBLabel_->setText(i18n_->text("app.analysis.channel_b"));
     coherenceFmaxLabel_->setText(i18n_->text("app.analysis.frequency_limit"));
     coherenceACombo_->setAccessibleName(coherenceALabel_->text());
     coherenceBCombo_->setAccessibleName(coherenceBLabel_->text());
     coherenceFmaxSpin_->setAccessibleName(coherenceFmaxLabel_->text());
-    refreshInputSummary();
     dock_->setWindowTitle(i18n_->text("app.analysis.panel"));
     analysisTabs_->setTabText(0, i18n_->text("app.analysis.psd"));
     analysisTabs_->setTabText(1, i18n_->text("app.analysis.stft"));
-    analysisTabs_->setTabText(2, i18n_->text("app.analysis.trend"));
-    for (int page = 0; page < 4; ++page) {
+    for (int page = 0; page < static_cast<int>(analysisPages_.size()); ++page) {
         renderAnalysisResult(page);
         refreshAnalysisPage(page);
     }
-    analysisTabs_->setTabText(3, i18n_->text("app.analysis.coherence"));
-    psdModeCombo_->setItemText(0, i18n_->text("app.analysis.welch"));
-    psdModeCombo_->setItemText(1, i18n_->text("app.analysis.fft"));
+    analysisTabs_->setTabText(2, i18n_->text("app.analysis.coherence"));
+    if (markerPage_) analysisTabs_->setTabText(analysisTabs_->indexOf(markerPage_), i18n_->text("app.marker.panel"));
+    psdModeCombo_->setItemText(kWelchSpectrumMode, i18n_->text("app.analysis.welch"));
+    psdModeCombo_->setItemText(kFftSpectrumMode, i18n_->text("app.analysis.fft"));
     psdDbCheck_->setText(i18n_->text("app.analysis.db_display"));
-    stftResolutionCombo_->setItemText(0, i18n_->text("app.analysis.high_time"));
-    stftResolutionCombo_->setItemText(1, i18n_->text("app.analysis.balanced"));
-    stftResolutionCombo_->setItemText(2, i18n_->text("app.analysis.high_frequency"));
+    for (int index = 0; index < static_cast<int>(kStftResolutions.size()); ++index)
+        stftResolutionCombo_->setItemText(index, i18n_->text(kStftResolutions[index].textKey));
 }
 
 void AnalysisPanel::setDarkTheme(bool dark) {
     if (spectrumWidget_ != nullptr) spectrumWidget_->setDarkTheme(dark);
     if (spectrogramWidget_ != nullptr) spectrogramWidget_->setDarkTheme(dark);
-    if (trendWidget_ != nullptr) trendWidget_->setDarkTheme(dark);
     if (coherenceWidget_ != nullptr) coherenceWidget_->setDarkTheme(dark);
 }
 
 void AnalysisPanel::resetChannelSelections() {
-    for (auto* combo : {psdChannelCombo_, stftChannelCombo_, trendChannelCombo_, coherenceACombo_, coherenceBCombo_}) {
+    for (auto* combo : {psdChannelCombo_, stftChannelCombo_, coherenceACombo_, coherenceBCombo_}) {
         const QSignalBlocker blocker(combo);
         combo->setCurrentIndex(0);
     }

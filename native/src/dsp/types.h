@@ -2,6 +2,7 @@
 
 #include <array>
 #include <cstddef>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -45,6 +46,7 @@ inline const char* referenceModeToString(ReferenceMode mode) {
 
 struct ChannelBandpassSetting {
     bool enabled = false;
+    // A zero cutoff disables that side of the filter.
     double low = 0.5;
     double high = 40.0;
 };
@@ -55,6 +57,22 @@ struct ProcessingConfig {
     ReferenceMode referenceMode = ReferenceMode::Raw;
     std::vector<double> notchFreqs;
     std::vector<ChannelBandpassSetting> bandpass;
+    // Indices refer to the output of the reference stage. Empty optional means all outputs.
+    std::optional<std::vector<int>> notchChannels;
+    // Present entries override the shared notch for that output, including an empty list.
+    std::vector<std::optional<std::vector<double>>> perChannelNotch;
+
+    const std::vector<double>& notchFrequencies(int channel) const {
+        static const std::vector<double> none;
+        if (channel >= 0 && static_cast<std::size_t>(channel) < perChannelNotch.size()
+            && perChannelNotch[channel]) return *perChannelNotch[channel];
+        if (notchChannels) {
+            for (int selected : *notchChannels)
+                if (channel == selected) return notchFreqs;
+            return none;
+        }
+        return notchFreqs;
+    }
 };
 
 inline Matrix makeMatrix(std::size_t channels, std::size_t samples, double fill = 0.0) {

@@ -14,11 +14,27 @@ namespace bf {
 
 void validateSignalProcessing(const WaveformSlice& signal,const ProcessingViewState& settings){
     if(signal.displayOnly || !(signal.fs>0) || !std::isfinite(signal.fs))throw std::invalid_argument("signal.invalid_window");
-    if(settings.notchEnabled)for(const auto& band:settings.notchBands)
-        if(band.enabled && (!(band.frequency>0) || band.frequency>=signal.fs/2))throw std::invalid_argument("signal.invalid_filter_parameters");
     const auto config=settings.toConfig(signal.fs,int(signal.data.size()));
-    for(const auto& band:config.bandpass)if(band.enabled && (!(band.low>0) || !(band.low<band.high) || band.high>=signal.fs/2))
-        throw std::invalid_argument("signal.invalid_filter_parameters");
+    if (settings.applyGlobalFiltersToAllChannels) {
+        const auto& notch = settings.allChannelNotch;
+        if (notch.enabled && !(notch.fundamental > 0 && notch.fundamental < signal.fs / 2))
+            throw std::invalid_argument("signal.invalid_filter_parameters");
+    } else if (settings.notchEnabled && (!config.notchChannels || !config.notchChannels->empty())) {
+        for (const auto& band : settings.notchBands)
+            if (band.enabled && !(band.frequency > 0 && band.frequency < signal.fs / 2))
+                throw std::invalid_argument("signal.invalid_filter_parameters");
+    }
+    for (const auto& [channel, notch] : settings.perChannelNotch) {
+        if (channel >= 0 && static_cast<std::size_t>(channel) < config.perChannelNotch.size() && notch.enabled
+            && !(notch.fundamental > 0 && notch.fundamental < signal.fs / 2))
+            throw std::invalid_argument("signal.invalid_filter_parameters");
+    }
+    for (const auto& band : config.bandpass) {
+        if (band.enabled && (!(band.low >= 0 && band.low < signal.fs / 2)
+            || !(band.high >= 0 && band.high < signal.fs / 2)
+            || (band.low > 0 && band.high > 0 && band.low >= band.high)))
+            throw std::invalid_argument("signal.invalid_filter_parameters");
+    }
 }
 
 QString signalUnit(const WaveformSlice& signal, int channel) {
@@ -92,7 +108,9 @@ WaveformSlice applyProcessingToSlice(const WaveformSlice& input, const Processin
     validateSignalProcessing(input,processing);
     auto raw = normalizedSignalWindow(input), out = raw;
     if (raw.data.empty() || raw.fs <= 0.0) return out;
+    out.processed = true;
     const int nChannels = static_cast<int>(raw.data.size());
+    const auto config = processing.toConfig(raw.fs, nChannels);
     const bool reference = processing.referenceMode != dsp::ReferenceMode::Raw;
     if (reference) for (int c = 1; c < nChannels; ++c)
         if (signalUnit(raw,c) != signalUnit(raw,0)) throw std::invalid_argument("signal.incompatible_units");
@@ -103,7 +121,7 @@ WaveformSlice applyProcessingToSlice(const WaveformSlice& input, const Processin
         for (const auto& span : signalContinuousRanges(raw, channels)) {
             dsp::Matrix matrix;
             for (const auto& channel : raw.data) matrix.emplace_back(channel.begin()+span.first, channel.begin()+span.last);
-            dsp::ProcessingPipeline pipeline; pipeline.rebuild(processing.toConfig(raw.fs,nChannels));
+            dsp::ProcessingPipeline pipeline; pipeline.rebuild(config);
             dsp::Matrix filtered;
             try{filtered=pipeline.processOffline(matrix);}catch(const std::invalid_argument& e){if(std::string(e.what()).find("padlen too large")!=std::string::npos)continue;throw;}
             for (int c=0;c<outputs;++c) std::copy(filtered[c].begin(),filtered[c].end(),out.data[c].begin()+span.first);
@@ -111,9 +129,13 @@ WaveformSlice applyProcessingToSlice(const WaveformSlice& input, const Processin
     } else {
         for (int c=0;c<nChannels;++c) for (const auto& span : signalContinuousRanges(raw,{c})) {
             dsp::Matrix matrix(1,std::vector<double>(raw.data[c].begin()+span.first,raw.data[c].begin()+span.last));
-            auto config = processing.toConfig(raw.fs,nChannels);
-            config.nChannels=1; config.bandpass={config.bandpass[c]};
-            dsp::ProcessingPipeline pipeline; pipeline.rebuild(config);
+            auto channelConfig = config;
+            channelConfig.nChannels = 1;
+            channelConfig.bandpass = {config.bandpass[c]};
+            channelConfig.notchChannels.reset();
+            channelConfig.notchFreqs = config.notchFrequencies(c);
+            channelConfig.perChannelNotch.clear();
+            dsp::ProcessingPipeline pipeline; pipeline.rebuild(channelConfig);
             dsp::Matrix filtered;
             try{filtered=pipeline.processOffline(matrix);}catch(const std::invalid_argument& e){if(std::string(e.what()).find("padlen too large")!=std::string::npos)continue;throw;}
             std::copy(filtered[0].begin(),filtered[0].end(),out.data[c].begin()+span.first);

@@ -31,7 +31,8 @@ namespace bf {
 //   on non-Windows (development).
 class LicenseManager {
 public:
-    LicenseManager(QString productVersion, QString resourceRoot);
+    enum class Scope { Community, Pro };
+    LicenseManager(QString productVersion, QString resourceRoot, Scope scope = Scope::Community);
 
     // The configured public key PEM. Empty when not configured.
     const QString& publicKeyPem() const;
@@ -78,6 +79,7 @@ public:
     // on a valid key the clock watermark is checked and its failure mapped to
     // a structured status (never Missing or KeyFormatError).
     LicenseResult checkSavedLicense() const;
+    bool hasProFeature(const QString& feature) const;
 
     // Convenience for deterministic tests.
     LicenseResult verifyKey(const QString& licenseKey, const QString& localMachineIdCanonical,
@@ -89,6 +91,7 @@ private:
 
     QString productVersion_;
     QString resourceRoot_;
+    Scope scope_;
     QString publicKeyPem_;
 };
 

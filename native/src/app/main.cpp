@@ -20,6 +20,7 @@
 #include "render/minmax_decimator.h"
 #include "render/waveform_slice.h"
 #include "ui/main_window.h"
+#include "ui/workbench_typography.h"
 #include "ui/fluent_controls.h"
 #include "ui/analysis_widgets.h"
 #include "ui/plot_style.h"
@@ -124,7 +125,7 @@ int main(int argc, char** argv) {
     }
 
     QCommandLineParser parser;
-    parser.setApplicationDescription("BoundFree EEG Native");
+    parser.setApplicationDescription("BoundFree-EEG/ECoG Native");
     parser.addHelpOption();
     const QCommandLineOption versionOpt("version", "Print product version.");
     const QCommandLineOption smokeSidecarOpt("smoke-sidecar", "Start sidecar, run hello, and exit.");
@@ -147,6 +148,7 @@ int main(int argc, char** argv) {
         std::cerr << "failed to load translations: " << i18nError.toStdString() << "\n";
         return 1;
     }
+    bf::applyWorkbenchTypography(i18n.locale());
 #ifdef BF_REQUIRE_LICENSE
     bf::LicenseManager licenseManager(version.version, repoRoot);
     bool checkOnlineLicense = false;

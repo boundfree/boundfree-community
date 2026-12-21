@@ -113,16 +113,3 @@ def test_common_signal_processing_analysis_and_independent_raw_recording():
                             encoding="utf-8", errors="replace", timeout=180)
     assert result.returncode == 0, result.stdout + result.stderr
     assert "UNIFIED_SIGNAL_TOOLS PASS" in result.stdout, result.stdout
-
-
-def test_continuous_device_ica_with_fixed_reviewed_model():
-    env = os.environ.copy()
-    env.setdefault("QT_QPA_PLATFORM", "offscreen")
-    env.setdefault("BF_PYTHON_EXECUTABLE", sys.executable)
-    env["BF_SIDECAR_EXECUTABLE"] = ""
-    windows_qt_environment(env)
-    result = subprocess.run([str(native_binary("bf_app")), "--smoke-ui-live-ica"],
-                            cwd=ROOT, env=env, capture_output=True, text=True,
-                            encoding="utf-8", errors="replace", timeout=180)
-    assert result.returncode == 0, result.stdout + result.stderr
-    assert "LIVE_ICA_UI PASS" in result.stdout, result.stdout

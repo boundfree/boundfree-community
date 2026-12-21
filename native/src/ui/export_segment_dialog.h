@@ -2,8 +2,8 @@
 
 #include <QDialog>
 
-class QComboBox;
 class QDoubleSpinBox;
+class QFormLayout;
 class QLabel;
 class QPushButton;
 
@@ -17,6 +17,8 @@ public:
     double startTime() const;
     double endTime() const;
     bool processed() const;
+    void setOptionsWidget(QWidget* options);
+    void setProcessed(bool processed);
 
 private:
     void refresh();
@@ -24,12 +26,12 @@ private:
     I18nService* i18n_;
     QString processingSummary_;
     double sourceDuration_;
+    QFormLayout* form_;
     QDoubleSpinBox* start_;
     QDoubleSpinBox* end_;
-    QComboBox* mode_;
+    bool processed_;
     QLabel* startLabel_;
     QLabel* endLabel_;
-    QLabel* modeLabel_;
     QLabel* hint_;
     QLabel* validation_;
     QPushButton* save_;

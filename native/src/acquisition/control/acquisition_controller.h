@@ -31,7 +31,7 @@ public:
     bool hasActiveTasks() const;
     QString diagnosticLogPath() const;
     void requestOpenLogs();
-    void connectSimulator(bool icaMix = false);
+    void connectSimulator();
     void connectTcp(const QString& host, quint16 port, const QString& expectedDeviceId = {});
     void connectWifi(const RtBciWifiOptions& options);
     void disconnectDevice();

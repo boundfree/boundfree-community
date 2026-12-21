@@ -16,9 +16,15 @@ WaveformSlice SignalProcessor::process(const WaveformSlice& input,const Processi
     if (cfg.referenceMode!=dsp::ReferenceMode::Raw)
         for(int c=1;c<static_cast<int>(raw.data.size());++c)
             if(signalUnit(raw,c)!=signalUnit(raw,0))throw std::invalid_argument("signal.incompatible_units");
-    QJsonArray notch,bands;for(double f:cfg.notchFreqs)notch.append(f);
+    QJsonArray notch, bands;
+    for (int channel = 0; channel < cfg.nChannels; ++channel) {
+        QJsonArray frequencies;
+        for (double frequency : cfg.notchFrequencies(channel)) frequencies.append(frequency);
+        notch.append(frequencies);
+    }
     for(const auto& b:cfg.bandpass)bands.append(QJsonArray{b.enabled,b.low,b.high});
-    const auto key=QString::fromUtf8(QJsonDocument(QJsonArray{cfg.fs,cfg.nChannels,int(cfg.referenceMode),notch,bands,QJsonArray::fromStringList(raw.channelUnits)}).toJson(QJsonDocument::Compact));
+    const auto key=QString::fromUtf8(QJsonDocument(QJsonArray{cfg.fs,cfg.nChannels,int(cfg.referenceMode),notch,
+        bands,QJsonArray::fromStringList(raw.channelUnits)}).toJson(QJsonDocument::Compact));
     const auto identity=raw.sourceId+"/"+raw.streamId;
     const auto time=[&](std::size_t i){return raw.sampleTimes.empty()?raw.t0+i/raw.fs:raw.sampleTimes.front()[i];};
     if(identity_!=identity || configuration_!=key || (haveTime_ && !raw.data.front().empty() && time(raw.data.front().size()-1)<lastTime_-1e-9)) {
@@ -26,7 +32,7 @@ WaveformSlice SignalProcessor::process(const WaveformSlice& input,const Processi
     }
     const int outputs=cfg.referenceMode==dsp::ReferenceMode::Bipolar && cfg.nChannels>=2?cfg.nChannels-1:cfg.nChannels;
     if(cached_.data.empty()) {
-        cached_=raw;cached_.data.assign(outputs,{});cached_.sampleTimes.assign(outputs,{});
+        cached_=raw;cached_.processed=true;cached_.data.assign(outputs,{});cached_.sampleTimes.assign(outputs,{});
         std::vector<std::string> names;for(const auto& n:raw.channelNames)names.push_back(n.toStdString());
         cached_.channelNames=qStringListFromStd(dsp::effectiveChannelNames(names,cfg.referenceMode,outputs));
         while(cached_.channelUnits.size()>outputs)cached_.channelUnits.removeLast();

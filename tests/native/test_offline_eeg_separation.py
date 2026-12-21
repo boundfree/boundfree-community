@@ -68,7 +68,7 @@ def test_offline_separation_workspace_interaction():
     run(binary, [], analysis_environment("numpy", "h5py"))
 
 
-def test_offline_separation_persistent_workspace_navigation():
+def test_basic_edition_waveform_workspace():
     run(executable("bf_app"), ["--smoke-ui-workspace-navigation"],
-        analysis_environment("numpy", "h5py"),
+        analysis_environment(),
         expected_marker="smoke-ui-workspace-navigation-ok")

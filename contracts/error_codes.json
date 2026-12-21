@@ -279,6 +279,12 @@
       "description": "Analysis failed."
     },
     {
+      "code": "analysis.pro_required",
+      "params": [],
+      "retryable": false,
+      "description": "ICA requires a valid Pro entitlement."
+    },
+    {
       "code": "ipc.invalid_frame",
       "params": ["reason"],
       "retryable": false,
@@ -337,6 +343,12 @@
       "params": [],
       "retryable": true,
       "description": "Another export task is already running."
+    },
+    {
+      "code": "export.pro_required",
+      "params": [],
+      "retryable": false,
+      "description": "Filtered signal export requires a valid Pro entitlement."
     },
     {
       "code": "export.failed",

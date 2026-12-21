@@ -12,4 +12,4 @@ def test_analysis_properties_fit_complete_translated_text():
     env = dict(os.environ, QT_QPA_PLATFORM="offscreen")
     result = subprocess.run([str(app), "--smoke-ui-analysis-text"], cwd=root, env=env, capture_output=True, text=True, timeout=30)
     assert result.returncode == 0, result.stdout + result.stderr
-    assert "cases=40 no_scroll=true complete=true combos=true" in result.stdout
+    assert "cases=30 no_scroll=true complete=true combos=true" in result.stdout

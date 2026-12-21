@@ -61,7 +61,6 @@ private:
     void repaintFrame();
 
     I18nService* i18n_ = nullptr;
-    QLabel* titleLabel_ = nullptr;
     QPushButton* openButton_ = nullptr;
     QLabel* offsetLabel_ = nullptr;
     QDoubleSpinBox* offsetSpin_ = nullptr;

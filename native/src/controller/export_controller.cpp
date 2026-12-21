@@ -15,7 +15,28 @@
 namespace bf {
 
 ExportController::ExportController(QString repoRoot, VersionInfo version, QObject* parent)
-    : QObject(parent), repoRoot_(std::move(repoRoot)), version_(std::move(version)) {}
+    : QObject(parent), repoRoot_(std::move(repoRoot)), version_(std::move(version)),
+      proLicense_(version_.version, repoRoot_, LicenseManager::Scope::Pro) {}
+
+bool ExportController::canExportFiltered() const {
+    return hasProFeature(QStringLiteral("export.filtered"));
+}
+
+bool ExportController::hasProFeature(const QString& feature) const {
+    return proLicense_.hasProFeature(feature);
+}
+
+LicenseResult ExportController::activatePro(const QString& licenseKey) {
+    const auto result = proLicense_.saveLicense(licenseKey);
+    if (result.ok()) emit proLicenseChanged();
+    return result;
+}
+
+bool ExportController::authorizeExport(bool processed) {
+    if (!processed || canExportFiltered()) return true;
+    emit failed(makeError("export.pro_required"));
+    return false;
+}
 
 ExportController::~ExportController() {
     if (worker_ != nullptr && worker_->isRunning()) {
@@ -25,6 +46,7 @@ ExportController::~ExportController() {
 
 bool ExportController::exportSignalAsync(const WaveformSlice& signal,const QString& path,const QVector<SidecarEvent>& events,const QJsonObject& provenance){
     if(worker_ || signal.data.empty() || signal.displayOnly || path.isEmpty())return false;
+    if (!authorizeExport(signal.processed)) return false;
     const QFileInfo source(signal.sourceId),destination(path);
     if(!signal.sourceId.isEmpty() && (source.absoluteFilePath()==destination.absoluteFilePath() ||
        (source.exists() && destination.exists() && source.canonicalFilePath()==destination.canonicalFilePath())))return false;
@@ -59,6 +81,7 @@ bool ExportController::exportAsync(
         (processing && (!std::isfinite(processing->contextStart) || !std::isfinite(processing->contextEnd)))) {
         return false;
     }
+    if (!authorizeExport(processing && processing->applyProcessing)) return false;
     const QString suffix = QFileInfo(outputPath).suffix().toLower();
     if (suffix != "edf" && suffix != "h5" && suffix != "hdf5" && suffix != "csv") {
         return false;

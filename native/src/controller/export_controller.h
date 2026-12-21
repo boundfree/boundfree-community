@@ -3,6 +3,7 @@
 #include "core/app_error.h"
 #include "core/version.h"
 #include "ipc/sidecar_client.h"
+#include "license/license_manager.h"
 #include "render/processing_view_state.h"
 #include "render/waveform_slice.h"
 
@@ -40,15 +41,22 @@ public:
         const QVector<SidecarEvent>& events,
         const std::optional<ExportProcessingOptions>& processing = std::nullopt);
     bool exportSignalAsync(const WaveformSlice&, const QString&, const QVector<SidecarEvent>&, const QJsonObject& provenance = {});
+    bool isProConfigured() const { return proLicense_.isConfigured(); }
+    bool canExportFiltered() const;
+    bool hasProFeature(const QString& feature) const;
+    LicenseResult activatePro(const QString& licenseKey);
     bool isBusy() const { return worker_ != nullptr; }
 
 signals:
+    void proLicenseChanged();
     void completed(const bf::SidecarExportResult& result);
     void failed(const bf::AppError& error);
 
 private:
+    bool authorizeExport(bool processed);
     QString repoRoot_;
     VersionInfo version_;
+    LicenseManager proLicense_;
     QThread* worker_ = nullptr;
 };
 

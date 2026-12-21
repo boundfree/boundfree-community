@@ -10,6 +10,8 @@
 //   - 刻度数值必须按调用方传入的 QLocale 渲染（UI 侧取 I18nService::qlocale()），
 //     不使用系统 locale，否则轴数字与状态栏/标注时间等其它数值口径不一致。
 
+#include "ui/paper_palette.h"
+
 #include <QColor>
 #include <QLocale>
 #include <QRect>
@@ -70,20 +72,18 @@ inline Palette palette(bool dark) {
     };
 }
 
-// EEG uses the archived PySide6 theme. The generic palette above stays as a
-// reusable base for other plot consumers.
+// Match the workbench surfaces while keeping curves and axes independently legible.
 inline Palette eegPalette(bool dark) {
-    if (dark) return {QColor("#181828"), QColor("#555577"), QColor("#DDE0FF"),
-                      QColor("#AAAAC0"), QColor("#FF5252"), QColor("#00CFFF")};
-    return {QColor("#FFFFFF"), QColor("#BBBBCC"), QColor("#333333"),
-            QColor("#555555"), QColor("#888888"), QColor("#1565C0")};
+    const auto paper = paperPalette(dark);
+    return {paper.card, paper.plotGrid, paper.ink, paper.muted,
+            dark ? QColor("#EAB987") : QColor("#905132"), paper.accent};
 }
 
 inline QColor eegChannelColor(int channel, bool dark) {
-    static const char* light[] = {"#1565C0", "#2E7D32", "#E65100", "#C62828",
-                                  "#6A1B9A", "#00695C", "#4E342E", "#AD1457"};
-    static const char* night[] = {"#00CFFF", "#00E676", "#FFD740", "#FF5252",
-                                  "#E040FB", "#00E5FF", "#CCFF90", "#FF6E40"};
+    static const char* light[] = {"#660874", "#32715E", "#A75031", "#A03153",
+                                  "#5C57A1", "#226B84", "#775630", "#87517D"};
+    static const char* night[] = {"#D8B2EF", "#82C8AC", "#EAB987", "#E98FA7",
+                                  "#B5A9F5", "#7CCADA", "#D7C183", "#E4A9D3"};
     const int index = channel < 0 ? 0 : channel % 8;
     const char* color = dark ? night[index] : light[index];
     return QColor(QString::fromLatin1(color));

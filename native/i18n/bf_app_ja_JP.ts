@@ -30,6 +30,35 @@
       <source>app.menu.theme</source>
       <translation>テーマ</translation>
     </message>
+    <message><source>app.menu.tools</source><translation>ツール</translation></message>
+    <message><source>app.sleep.title</source><translation>睡眠解析</translation></message>
+    <message><source>app.pro.locked_feature</source><translation>{feature}（Pro で解放）</translation></message>
+    <message><source>app.menu.help</source><translation>ヘルプ</translation></message>
+    <message><source>app.help.guide</source><translation>機能ガイド</translation></message>
+    <message><source>app.help.about</source><translation>製品情報とサポート</translation></message>
+    <message><source>app.help.close</source><translation>閉じる</translation></message>
+    <message><source>app.help.version</source><translation>バージョン {version}</translation></message>
+    <message><source>app.help.description</source><translation>BoundFree-EEG/ECoG は、頭皮脳波（EEG）と皮質脳波（ECoG）の収録・解析を行う研究用ソフトウェアです。リアルタイム表示、ファイル再生、信号処理、イベントマーカー、動画同期に対応します。</translation></message>
+    <message><source>app.help.support</source><translation>お問い合わせ</translation></message>
+    <message><source>app.help.email</source><translation>技術サポートとライセンスのご相談</translation></message>
+    <message><source>app.help.feedback</source><translation>GitHub で問題を報告</translation></message>
+    <message><source>app.help.feedback_hint</source><translation>報告にはソフトウェアのバージョンと再現手順を記載してください。公開の報告には脳波の原データ、研究参加者の個人情報、ライセンスキーを掲載しないでください。</translation></message>
+    <message><source>app.help.topic.files</source><translation>ファイルと再生</translation></message>
+    <message><source>app.help.body.files</source><translation>「ファイル」から脳波データファイルまたはデバイスの収録フォルダーを開きます。複数のストリームを含む収録では、表示するストリームを選べます。&#10;波形の下にある操作部で、再生、速度の変更、位置の移動ができます。一時停止中は波形をドラッグして前後の区間を確認できます。</translation></message>
+    <message><source>app.help.topic.waveform</source><translation>波形ビューアー</translation></message>
+    <message><source>app.help.body.waveform</source><translation>波形の上にある設定で表示時間と振幅を調整します。自動振幅を有効にすると、信号に合わせて表示の大きさが調整されます。&#10;波形上で Ctrl＋ホイールは時間軸の拡大・縮小、Shift＋ホイールは表示振幅の変更、ホイールのみはチャンネルのスクロールです。これらの表示操作で元データが変わることはありません。</translation></message>
+    <message><source>app.help.topic.channels</source><translation>チャンネルとフィルター</translation></message>
+    <message><source>app.help.body.channels</source><translation>「チャンネル」で表示するチャンネルにチェックを入れます。各行でローパス、ハイパス、ノッチの周波数と有効・無効を個別に設定できます。ノッチは基本周波数の最大 50 倍まで指定でき、ナイキスト周波数未満の高調波に適用されます。&#10;「ツール → 波形プレビュー設定」で表示する元データまたは処理後データ、リファレンス方式、処理モードを選びます。フィルターのプレビューは基本版で利用できます。</translation></message>
+    <message><source>app.help.topic.analysis</source><translation>スペクトル解析</translation></message>
+    <message><source>app.help.body.analysis</source><translation>「解析」パネルでは、波形の表示区間とプレビューデータを使用します。パワースペクトル密度では周波数ごとのパワー分布を確認でき、FFT 振幅スペクトルにも切り替えられます。STFT スペクトログラムは周波数成分の時間変化を表示します。&#10;コヒーレンスは周波数ごとに 2 チャンネルの関連の強さを比較します。各タブでチャンネルや表示周波数範囲を設定します。&#10;ICA の利用権がある場合は、「ツール → ICA 成分分離」から別ウィンドウを開き、ファイル、表示中の生波形の区間、またはデバイスデータを分析できます。</translation></message>
+    <message><source>app.help.body.markers</source><translation>「解析 → イベントマーカー」でマーカーモードを有効にし、波形をクリックしてラベルを入力します。このタブでは時刻の確認、ラベルの編集、マーカーの削除、CSV 出力もできます。&#10;脳波の区間を出力すると、その区間に含まれるマーカーも一緒に保存されます。</translation></message>
+    <message><source>app.help.topic.device</source><translation>デバイスと収録</translation></message>
+    <message><source>app.help.body.device</source><translation>「デバイス」から接続ウィンドウを開き、シミュレーターまたは機器に合った接続方式を選択します。接続後は波形をリアルタイムで確認できます。&#10;収録操作部で保存先を選択し、収録を開始します。ライブ表示を一時停止しても、データの取得と元データの収録は続きます。収録を停止して保存すると、「ファイル」から収録フォルダーを開いて再生できます。</translation></message>
+    <message><source>app.help.topic.export</source><translation>データ出力と Pro</translation></message>
+    <message><source>app.help.body.export</source><translation>「ファイル → セグメントをエクスポート」で時間範囲、出力形式（EDF、HDF5、CSV）、データの種類を選び、保存先を指定します。既定では元データを出力します。&#10;フィルター済みデータの出力は Pro の機能です。有効化するまで選択できません。「ヘルプ → Pro を有効化」で専用ライセンスを入力できます。プレビュー、解析、元データの出力は引き続き利用できます。</translation></message>
+    <message><source>app.help.body.video</source><translation>「ファイル」から同期する動画を開きます。オフセットには動画の最初のフレームに対応する脳波時刻を秒単位で入力します。動画の開始が脳波記録より 2 秒遅い場合は +2、2 秒早い場合は −2 を入力し、「適用」を押します。動画の再生位置と速度は脳波再生に連動します。&#10;動画同期のタイトルバーをドラッグするか、「ポップアウト」を押すと独立ウィンドウになります。波形の下にドラッグするか、「元に戻す」を押すと再び固定されます。</translation></message>
+    <message><source>app.help.topic.interface</source><translation>画面とリソース</translation></message>
+    <message><source>app.help.body.interface</source><translation>「表示」からチャンネル、解析、動画の各パネルを表示または非表示にできます。「言語」で表示言語を、「テーマ」でライト・ダークの外観を変更できます。&#10;波形ツールバー横の CPU とメモリのバーはシステム全体の使用率を表示します。50% 以下は緑、50% 超から 80% 以下はオレンジ、80% 超は赤です。使用率が高い状態が続く場合は、表示区間を短くするか、不要な解析を停止してください。</translation></message>
     <message>
       <source>app.theme.light</source>
       <translation>ライト</translation>
@@ -101,10 +130,6 @@
     <message>
       <source>app.browser.amplitude</source>
       <translation>振幅</translation>
-    </message>
-    <message>
-      <source>app.browser.first_channel</source>
-      <translation>先頭チャネル</translation>
     </message>
     <message>
       <source>app.browser.channels</source>
@@ -391,6 +416,7 @@
     </message>
     <message><source>app.playback.play</source><translation>再生</translation></message>
     <message><source>app.playback.pause</source><translation>一時停止</translation></message>
+    <message><source>app.processing.move_panel</source><translation>ハンドルで移動します。右下にドラッグするか、ハンドルのダブルクリックまたは Home キーで元の位置に戻します。</translation></message>
     <message><source>app.playback.speed</source><translation>再生速度</translation></message>
     <message><source>app.marker.mode</source><translation>マーカーモード</translation></message>
     <message><source>app.marker.mode_tooltip</source><translation>波形をクリックしてイベントマーカーを追加します</translation></message>
@@ -403,6 +429,10 @@
     <message><source>app.marker.export</source><translation>CSV エクスポート</translation></message>
     <message><source>app.marker.add_title</source><translation>マーカーを追加</translation></message>
     <message><source>app.marker.add_prompt</source><translation>時間：{time} 秒、ラベルを入力してください（任意）</translation></message>
+    <message><source>app.video.dock</source><translation>元に戻す</translation></message>
+    <message><source>app.video.undock</source><translation>ポップアウト</translation></message>
+    <message><source>app.video.hide</source><translation>動画パネルを非表示</translation></message>
+    <message><source>app.video.drag_hint</source><translation>タイトルバーをドラッグして動画ウィンドウを移動し、波形の下にドロップして戻します。</translation></message>
     <message><source>app.video.panel</source><translation>動画同期</translation></message>
     <message><source>app.video.open</source><translation>動画を開く</translation></message>
     <message><source>app.video.offset</source><translation>オフセット</translation></message>
@@ -427,6 +457,20 @@
     <message><source>app.record.status</source><translation>REC {elapsed}、サンプル {samples}、ドロップ {dropped}</translation></message>
     <message><source>app.record.low_disk</source><translation>ディスク空き容量が 500 MiB 未満です。REC {elapsed}、サンプル {samples}、ドロップ {dropped}</translation></message>
     <message><source>app.export.action</source><translation>セグメントをエクスポート</translation></message>
+    <message><source>app.export.format</source><translation>出力形式</translation></message>
+    <message><source>app.export.data</source><translation>出力データ</translation></message>
+    <message><source>app.export.raw</source><translation>元データ</translation></message>
+    <message><source>app.export.filtered</source><translation>フィルター済みデータ</translation></message>
+    <message><source>app.export.format_mismatch</source><translation>{format} に対応する拡張子を指定してください。</translation></message>
+    <message><source>app.signal.preview_settings</source><translation>波形プレビュー設定</translation></message>
+    <message><source>app.pro.activate</source><translation>Pro を有効化</translation></message>
+    <message><source>app.pro.activated</source><translation>Pro が有効になりました。</translation></message>
+    <message><source>app.pro.unconfigured</source><translation>このビルドで Pro を有効化できません。対応インストーラーについて管理者にお問い合わせください。</translation></message>
+    <message><source>error.export.pro_required</source><translation>Pro の機能</translation></message>
+    <message><source>error.analysis.pro_required</source><translation>Pro 版の機能</translation></message>
+    <message><source>app.brand.wordmark</source><translation>BoundFree</translation></message>
+    <message><source>app.ica.title</source><translation>ICA 成分分離</translation></message>
+    <message><source>app.ica.use_browser</source><translation>表示中の波形の生データ区間を使用</translation></message>
     <message><source>app.export.title</source><translation>EEG セグメントをエクスポート</translation></message>
     <message><source>app.export.start</source><translation>開始時間 (秒)</translation></message>
     <message><source>app.export.end</source><translation>終了時間 (秒)</translation></message>
@@ -444,11 +488,11 @@
     <message><source>error.export.unsupported_format</source><translation>エクスポートパス {path} の形式 {suffix} はサポートされていません</translation></message>
     <message><source>error.export.busy</source><translation>別のエクスポートが既に実行中です</translation></message>
     <message><source>error.export.failed</source><translation>{path} へのセグメントエクスポートに失敗しました：{reason}</translation></message>
-    <message><source>app.license.title</source><translation>BoundFree EEG オフラインライセンス</translation></message>
+    <message><source>app.license.title</source><translation>BoundFree-EEG/ECoG オフラインライセンス</translation></message>
     <message><source>app.license.prompt</source><translation>マシン ID：{machine_id}&#10;&#10;現在の状態：{error}&#10;&#10;オフラインライセンスを入力してください：</translation></message>
     <message><source>app.license.save_failed</source><translation>ライセンスは有効ですが、ライセンスファイルを保存できませんでした。</translation></message>
     <message><source>app.license.activated</source><translation>オフラインライセンスがアクティベートされました。</translation></message>
-    <message><source>app.activation.title</source><translation>BoundFree EEG を有効化</translation></message>
+    <message><source>app.activation.title</source><translation>BoundFree-EEG/ECoG を有効化</translation></message>
     <message><source>app.activation.revoked_on_server</source><translation>管理者がライセンスを停止しました。続行するには再度有効化してください。</translation></message>
     <message><source>app.activation.machine_id_label</source><translation>このコンピューターの識別コード</translation></message>
     <message><source>app.activation.copy</source><translation>コピー</translation></message>
@@ -539,14 +583,6 @@
       <translation>周波数上限</translation>
     </message>
     <message>
-      <source>app.analysis.input_signal</source>
-      <translation>入力信号</translation>
-    </message>
-    <message>
-      <source>app.analysis.preprocessing_hint</source>
-      <translation>前処理の設定は左側のパネルにあります。</translation>
-    </message>
-    <message>
       <source>app.processing.notch_summary</source>
       <translation>ノッチ {frequencies} Hz</translation>
     </message>
@@ -581,10 +617,6 @@
     <message>
       <source>app.signal.mode_hint</source>
       <translation>波形と解析の入力を切り替えます。フィルターと参照の設定は保持されます。</translation>
-    </message>
-    <message>
-      <source>app.signal.raw_hint</source>
-      <translation>再参照やフィルターを適用せず、元のデータを使用します。処理設定は保持されます。</translation>
     </message>
     <message>
       <source>app.export.choose_path</source>
@@ -2323,5 +2355,22 @@ Ctrl＋ホイール：ポインターを中心に時間軸を拡大・縮小。S
     <message><source>app.device.wifi_power_notice</source><translation>16 チャンネルでは拡張基板を接続してから電源を入れてください。チャンネル数は電源投入時に決まります。基板の着脱後は電源を入れ直してください。</translation></message>
     <message><source>error.device.rt_bci_unrecognized_stream</source><translation>データを認識できません。機器を確認するか、詳細設定でチャンネル数を指定して再試行してください。</translation></message>
     <message><source>error.device.channel_count_adjusted</source><translation>検出したチャンネル数が指定値と異なるため、検出値を使用します。</translation></message>
-  </context>
+    <message><source>app.browser.display_channels</source><translation>波形の表示チャンネル</translation></message>
+    <message><source>app.processing.global_reference</source><translation>全体の再参照</translation></message>
+    <message><source>app.processing.filter_scope</source><translation>フィルター対象</translation></message>
+    <message><source>app.processing.global_filter_scope_hint</source><translation>オンにするとこの行のフィルターがすべてのチャンネルに適用されます。オフにするとチャンネルごとの設定に戻ります。</translation></message>
+    <message><source>app.processing.all_channels</source><translation>すべてのチャンネル</translation></message>
+    <message><source>app.processing.checked_channels</source><translation>選択したチャンネルのみ</translation></message>
+    <message><source>app.processing.scoped_bandpass</source><translation>帯域通過フィルター</translation></message>
+    <message><source>app.processing.checked_scope_summary</source><translation>フィルター対象：選択した {count} チャンネル</translation></message>
+    <message><source>app.processing.highpass</source><translation>ハイパス</translation></message>
+  <message><source>app.processing.lowpass</source><translation>ローパス</translation></message>
+  <message><source>app.processing.channel_notch</source><translation>ノッチ</translation></message>
+  <message><source>app.processing.max_multiple</source><translation>最大次数</translation></message>
+  <message><source>app.processing.channel_invalid</source><translation>周波数は {nyquist} Hz 未満にしてください。両方を有効にする場合、ハイパスの遮断周波数はローパスより低くしてください。</translation></message>
+  <message><source>app.processing.return_panel</source><translation>元の位置に戻す</translation></message>
+  <message><source>app.resource.cpu</source><translation>CPU</translation></message>
+  <message><source>app.resource.memory</source><translation>メモリ</translation></message>
+  <message><source>app.resource.system_usage</source><translation>システムの CPU と物理メモリの使用率を毎秒更新します。</translation></message>
+</context>
 </TS>

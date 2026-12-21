@@ -30,6 +30,35 @@
       <source>app.menu.theme</source>
       <translation>主題</translation>
     </message>
+    <message><source>app.menu.tools</source><translation>工具</translation></message>
+    <message><source>app.sleep.title</source><translation>睡眠分析</translation></message>
+    <message><source>app.pro.locked_feature</source><translation>{feature}（Pro 解鎖）</translation></message>
+    <message><source>app.menu.help</source><translation>說明</translation></message>
+    <message><source>app.help.guide</source><translation>功能指南</translation></message>
+    <message><source>app.help.about</source><translation>關於與聯絡</translation></message>
+    <message><source>app.help.close</source><translation>關閉</translation></message>
+    <message><source>app.help.version</source><translation>軟體版本 {version}</translation></message>
+    <message><source>app.help.description</source><translation>BoundFree-EEG/ECoG 是供研究使用的頭皮腦電（EEG）與皮質腦電（ECoG）擷取及分析軟體，支援即時檢視、檔案回放、訊號處理、標註及同步視訊。</translation></message>
+    <message><source>app.help.support</source><translation>聯絡與支援</translation></message>
+    <message><source>app.help.email</source><translation>技術支援與授權諮詢</translation></message>
+    <message><source>app.help.feedback</source><translation>在專案意見回饋頁回報問題</translation></message>
+    <message><source>app.help.feedback_hint</source><translation>回報時請附上軟體版本及重現步驟。請勿在公開問題中上傳原始腦電、受試者資訊或授權碼。</translation></message>
+    <message><source>app.help.topic.files</source><translation>檔案與回放</translation></message>
+    <message><source>app.help.body.files</source><translation>從「檔案」開啟腦電資料檔或裝置錄製資料夾。開啟包含多路資料流的錄製後，可選擇要檢視的資料流。&#10;使用波形下方的播放、倍速和進度控制項回放。暫停時可拖曳波形以查看前後片段。</translation></message>
+    <message><source>app.help.topic.waveform</source><translation>波形瀏覽</translation></message>
+    <message><source>app.help.body.waveform</source><translation>在波形上方調整時間窗和振幅。勾選「自動振幅」可讓顯示隨訊號調整。&#10;在波形區域，Ctrl＋滾輪縮放時間，Shift＋滾輪調整顯示振幅，一般滾輪用來瀏覽通道。這些顯示操作不會變更原始資料。</translation></message>
+    <message><source>app.help.topic.channels</source><translation>通道與濾波</translation></message>
+    <message><source>app.help.body.channels</source><translation>在「通道」面板勾選要顯示的通道。每列可獨立設定低通、高通及陷波的頻率與開關。陷波最高可設為基頻的 50 倍，只套用低於奈奎斯特頻率的諧波。&#10;在「工具 → 波形預覽設定」中選擇原始或處理後的顯示來源、參考方式及處理模式。基礎版支援濾波預覽。</translation></message>
+    <message><source>app.help.topic.analysis</source><translation>頻譜與同調性</translation></message>
+    <message><source>app.help.body.analysis</source><translation>「分析」面板使用目前的波形時間窗與預覽資料。功率頻譜密度用來檢視功率在各頻率的分布，也可切換至 FFT 振幅頻譜。STFT 時頻圖用來觀察頻率成分隨時間的變化。&#10;同調性用來比較兩個通道在不同頻率的關聯程度。請在各頁籤選擇通道，並依需要調整顯示的頻率範圍。&#10;取得 ICA 權益後，可從「工具 → ICA 成分分離」開啟獨立工作區，使用檔案、原始波形片段或裝置資料。</translation></message>
+    <message><source>app.help.body.markers</source><translation>在「分析 → 事件標註」開啟「標註模式」，點選波形並輸入事件標籤。也可在此檢視時間、修改標籤、刪除標註或匯出標註 CSV。&#10;匯出腦電片段時，所選區間內的標註會一併儲存。</translation></message>
+    <message><source>app.help.topic.device</source><translation>裝置與錄製</translation></message>
+    <message><source>app.help.body.device</source><translation>從「裝置」開啟連線視窗，選擇模擬器或與裝置相符的連線方式。連線後即可即時檢視波形。&#10;使用錄製控制項選擇儲存位置並開始錄製。暫停檢視只會凍結顯示，擷取和原始錄製會繼續。停止錄製並儲存後，可從「檔案」開啟錄製資料夾回放。</translation></message>
+    <message><source>app.help.topic.export</source><translation>資料匯出與 Pro</translation></message>
+    <message><source>app.help.body.export</source><translation>開啟「檔案 → 匯出片段」，選擇起訖時間、輸出格式（EDF、HDF5 或 CSV）和資料類型，再選擇儲存位置。預設匯出原始資料。&#10;濾波資料匯出是 Pro 功能。尚未啟用時會以灰色顯示。可在「說明 → 啟用 Pro」中使用獨立的 Pro 授權。波形預覽、分析及原始匯出仍可使用。</translation></message>
+    <message><source>app.help.body.video</source><translation>從「檔案」開啟同步視訊。「偏移」填寫視訊第一幀對應的腦電時間（秒）。例如視訊比腦電晚 2 秒開始，填 +2；早 2 秒開始，填 −2。點選「套用」完成對齊。視訊位置與倍速跟隨腦電播放。&#10;拖曳「視訊同步」標題列或點選「彈出」可開啟獨立視窗。將標題列拖回波形下方，或點選「歸位」即可停駐。</translation></message>
+    <message><source>app.help.topic.interface</source><translation>介面與資源監控</translation></message>
+    <message><source>app.help.body.interface</source><translation>從「檢視」顯示或隱藏通道、分析及視訊面板。「語言」和「主題」分別切換介面語言及淺色或深色外觀。&#10;波形工具列旁的 CPU 和記憶體使用量條顯示整部電腦的用量。不超過 50% 為綠色，超過 50% 至 80% 為橘色，超過 80% 為紅色。用量持續偏高時，可縮短顯示時間窗或暫停不需要的分析。</translation></message>
     <message>
       <source>app.theme.light</source>
       <translation>亮色</translation>
@@ -101,10 +130,6 @@
     <message>
       <source>app.browser.amplitude</source>
       <translation>振幅</translation>
-    </message>
-    <message>
-      <source>app.browser.first_channel</source>
-      <translation>第一通道</translation>
     </message>
     <message>
       <source>app.browser.channels</source>
@@ -391,6 +416,7 @@
     </message>
     <message><source>app.playback.play</source><translation>播放</translation></message>
     <message><source>app.playback.pause</source><translation>暫停</translation></message>
+    <message><source>app.processing.move_panel</source><translation>拖曳把手移動，拖回右下角停駐。也可按兩下把手或按 Home 恢復。</translation></message>
     <message><source>app.playback.speed</source><translation>倍速</translation></message>
     <message><source>app.marker.mode</source><translation>標註模式</translation></message>
     <message><source>app.marker.mode_tooltip</source><translation>點選波形以新增事件標註</translation></message>
@@ -403,6 +429,10 @@
     <message><source>app.marker.export</source><translation>匯出 CSV</translation></message>
     <message><source>app.marker.add_title</source><translation>新增標註</translation></message>
     <message><source>app.marker.add_prompt</source><translation>時間：{time} 秒；請輸入標籤（可留空）</translation></message>
+    <message><source>app.video.dock</source><translation>歸位</translation></message>
+    <message><source>app.video.undock</source><translation>彈出</translation></message>
+    <message><source>app.video.hide</source><translation>隱藏視訊面板</translation></message>
+    <message><source>app.video.drag_hint</source><translation>拖曳標題列可移動視訊視窗。拖回波形下方即可歸位。</translation></message>
     <message><source>app.video.panel</source><translation>視訊同步</translation></message>
     <message><source>app.video.open</source><translation>開啟視訊</translation></message>
     <message><source>app.video.offset</source><translation>偏移</translation></message>
@@ -427,6 +457,20 @@
     <message><source>app.record.status</source><translation>REC {elapsed}；樣本 {samples}；捨棄 {dropped}</translation></message>
     <message><source>app.record.low_disk</source><translation>磁碟可用空間低於 500 MiB；REC {elapsed}；樣本 {samples}；捨棄 {dropped}</translation></message>
     <message><source>app.export.action</source><translation>匯出片段</translation></message>
+    <message><source>app.export.format</source><translation>輸出格式</translation></message>
+    <message><source>app.export.data</source><translation>輸出資料</translation></message>
+    <message><source>app.export.raw</source><translation>原始資料</translation></message>
+    <message><source>app.export.filtered</source><translation>濾波資料</translation></message>
+    <message><source>app.export.format_mismatch</source><translation>副檔名須與所選的 {format} 格式一致。</translation></message>
+    <message><source>app.signal.preview_settings</source><translation>波形預覽設定</translation></message>
+    <message><source>app.pro.activate</source><translation>啟用 Pro</translation></message>
+    <message><source>app.pro.activated</source><translation>Pro 已啟用。</translation></message>
+    <message><source>app.pro.unconfigured</source><translation>此安裝套件暫不支援啟用 Pro。請聯絡管理員取得支援 Pro 授權的安裝套件。</translation></message>
+    <message><source>error.export.pro_required</source><translation>Pro 版本功能</translation></message>
+    <message><source>error.analysis.pro_required</source><translation>Pro 版本功能</translation></message>
+    <message><source>app.brand.wordmark</source><translation>BoundFree</translation></message>
+    <message><source>app.ica.title</source><translation>ICA 成分分離</translation></message>
+    <message><source>app.ica.use_browser</source><translation>使用目前波形的原始片段</translation></message>
     <message><source>app.export.title</source><translation>匯出 EEG 片段</translation></message>
     <message><source>app.export.start</source><translation>開始時間（秒）</translation></message>
     <message><source>app.export.end</source><translation>結束時間（秒）</translation></message>
@@ -444,11 +488,11 @@
     <message><source>error.export.unsupported_format</source><translation>匯出路徑 {path} 的格式 {suffix} 不受支援</translation></message>
     <message><source>error.export.busy</source><translation>已有其他匯出工作正在執行</translation></message>
     <message><source>error.export.failed</source><translation>匯出片段至 {path} 失敗：{reason}</translation></message>
-    <message><source>app.license.title</source><translation>BoundFree EEG 離線授權</translation></message>
+    <message><source>app.license.title</source><translation>BoundFree-EEG/ECoG 離線授權</translation></message>
     <message><source>app.license.prompt</source><translation>機器碼：{machine_id}&#10;&#10;目前狀態：{error}&#10;&#10;請輸入離線授權碼：</translation></message>
     <message><source>app.license.save_failed</source><translation>授權有效，但無法儲存授權檔案。</translation></message>
     <message><source>app.license.activated</source><translation>離線授權已啟用。</translation></message>
-    <message><source>app.activation.title</source><translation>啟用 BoundFree EEG</translation></message>
+    <message><source>app.activation.title</source><translation>啟用 BoundFree-EEG/ECoG</translation></message>
     <message><source>app.activation.revoked_on_server</source><translation>本機授權已被管理員停用，請重新啟用以繼續使用。</translation></message>
     <message><source>app.activation.machine_id_label</source><translation>本機機器碼</translation></message>
     <message><source>app.activation.copy</source><translation>複製</translation></message>
@@ -539,14 +583,6 @@
       <translation>頻率上限</translation>
     </message>
     <message>
-      <source>app.analysis.input_signal</source>
-      <translation>輸入訊號</translation>
-    </message>
-    <message>
-      <source>app.analysis.preprocessing_hint</source>
-      <translation>預處理設定見左側「訊號預處理」</translation>
-    </message>
-    <message>
       <source>app.processing.notch_summary</source>
       <translation>陷波 {frequencies} Hz</translation>
     </message>
@@ -581,10 +617,6 @@
     <message>
       <source>app.signal.mode_hint</source>
       <translation>切換波形與分析的資料來源；保留濾波和重參考設定。</translation>
-    </message>
-    <message>
-      <source>app.signal.raw_hint</source>
-      <translation>目前使用原始資料，未套用重參考或濾波；處理設定已保留。</translation>
     </message>
     <message>
       <source>app.export.choose_path</source>
@@ -2323,5 +2355,22 @@ Ctrl＋滾輪：圍繞指標縮放時間；Shift＋滾輪：縮放幅值；一�
     <message><source>app.device.wifi_power_notice</source><translation>16 通道須連接擴充板後上電。通道數在上電時決定，插拔擴充板後須斷電重啟。</translation></message>
     <message><source>error.device.rt_bci_unrecognized_stream</source><translation>無法辨識資料流。請檢查裝置，或在進階設定中強制通道數後重試。</translation></message>
     <message><source>error.device.channel_count_adjusted</source><translation>偵測到的通道數與強制值不同，已使用偵測結果。</translation></message>
-  </context>
+    <message><source>app.browser.display_channels</source><translation>波形顯示通道</translation></message>
+    <message><source>app.processing.global_reference</source><translation>全域重參考</translation></message>
+    <message><source>app.processing.filter_scope</source><translation>濾波範圍</translation></message>
+    <message><source>app.processing.global_filter_scope_hint</source><translation>勾選後將本列濾波套用至全部通道。取消勾選即可恢復個別通道設定。</translation></message>
+    <message><source>app.processing.all_channels</source><translation>全部通道</translation></message>
+    <message><source>app.processing.checked_channels</source><translation>僅勾選通道</translation></message>
+    <message><source>app.processing.scoped_bandpass</source><translation>帶通濾波</translation></message>
+    <message><source>app.processing.checked_scope_summary</source><translation>濾波範圍：{count} 個勾選通道</translation></message>
+    <message><source>app.processing.highpass</source><translation>高通</translation></message>
+  <message><source>app.processing.lowpass</source><translation>低通</translation></message>
+  <message><source>app.processing.channel_notch</source><translation>陷波</translation></message>
+  <message><source>app.processing.max_multiple</source><translation>最高倍數</translation></message>
+  <message><source>app.processing.channel_invalid</source><translation>頻率須低於 {nyquist} Hz。高通和低通同時啟用時，高通截止頻率須低於低通截止頻率。</translation></message>
+  <message><source>app.processing.return_panel</source><translation>恢復停駐</translation></message>
+  <message><source>app.resource.cpu</source><translation>CPU</translation></message>
+  <message><source>app.resource.memory</source><translation>記憶體</translation></message>
+  <message><source>app.resource.system_usage</source><translation>每秒更新整機 CPU 和實體記憶體使用率。</translation></message>
+</context>
 </TS>

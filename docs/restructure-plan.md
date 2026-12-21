@@ -50,7 +50,7 @@ last_updated: 2026-11-10
 
 **步骤**（每步一个 PR，前一步合入后再做下一步）：
 
-1. **分析面板**：把 `buildAnalysisDock`、`requestCurrentAnalysis`、`renderAnalysisResult`、`refreshAnalysisPage` 及相关成员提取为 `ui/analysis_panel.{h,cpp}`。面板对外只暴露“设置输入窗口”“请求刷新”和“语言变化”三类接口；按现有调用点，输入摘要与通道控件重建是两条独立语义（语言切换只更新摘要），因此分别保留 `refreshInputSummary`、`refreshInputControls`，另有 `invalidate`、`requestPlaybackRefresh`、`setDarkTheme`、`resetChannelSelections` 和“发送选区到分离工作区”回调。先做这一步，因为它与其他部分耦合最少，且数值计算已经移走。
+1. **分析面板**：把 `buildAnalysisDock`、`requestCurrentAnalysis`、`renderAnalysisResult`、`refreshAnalysisPage` 及相关成员提取为 `ui/analysis_panel.{h,cpp}`。面板对外只暴露“设置输入窗口”“请求刷新”和“语言变化”三类接口；保留 `refreshInputControls`，用于同步通道选项与频率上限，另有 `invalidate`、`requestPlaybackRefresh`、`setDarkTheme`、`resetChannelSelections` 和“发送选区到分离工作区”回调。先做这一步，因为它与其他部分耦合最少，且数值计算已经移走。
 2. **浏览控制面板**：提取 `buildBrowserControls`、`rebuildChannelControls` 和通道显隐、窗口、幅值相关的槽函数为 `ui/browser_controls_panel.{h,cpp}`。
 3. **录制与导出**：提取 `buildRecordControls`、`exportSegment` 及其状态为 `ui/record_export_panel.{h,cpp}`，或并入已有的 `eeg_playback_panel`。
 4. **来源协调**：把“当前浏览来源是文件还是设备”的状态与切换逻辑（`showFileOpenResult`、`refreshSignalTools` 及设备接入相关槽）提取为 `controller/browse_source_coordinator.{h,cpp}`，不含任何控件。

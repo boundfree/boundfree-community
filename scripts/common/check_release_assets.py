@@ -256,8 +256,8 @@ def check_branding_assets() -> CheckResult:
     name = "native branding assets and packaging references"
     branding = REPO_ROOT / "native" / "assets" / "branding"
     required = (
-        "BoundFree_LOGO_WithText.png",
-        "BoundFree_LOGO_NoText.png",
+        "BoundFree_wordmark.svg",
+        "BoundFree_wordmark_mask.png",
         "BoundFree_app_icon.png",
         "BoundFree_app_icon.ico",
     )
@@ -279,7 +279,7 @@ def check_branding_assets() -> CheckResult:
     cmake_text = _read_text(cmake)
     iss_text = _read_text(iss)
     failures: list[str] = []
-    for asset in ("BoundFree_LOGO_WithText.png", "BoundFree_LOGO_NoText.png", "BoundFree_app_icon.png"):
+    for asset in ("BoundFree_wordmark_mask.png", "BoundFree_app_icon.png"):
         if asset not in qrc_text:
             failures.append(f"branding.qrc does not embed {asset}")
     if "BoundFree_app_icon.ico" not in rc_text:

@@ -22,11 +22,10 @@ public:
 
 private:
     std::optional<ProcessingConfig> config_;
-    std::vector<SosMatrix> notchSosList_;
-    // Shared notch filter bank state: one bank applied sequentially.
     struct NotchBank {
         SosMatrix sos;
         SosState state;
+        std::optional<std::vector<int>> channels;
     };
     std::vector<NotchBank> notchBanks_;
 

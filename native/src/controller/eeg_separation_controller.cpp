@@ -177,7 +177,13 @@ void EegSeparationController::clearSource() {
     if (state_ == State::Exporting && publishing_ && publishing_->load()) return;
     stopWorker(); source_ = {}; settings_ = {}; invalidate(); setState(State::Empty); emit sourceChanged();
 }
+bool EegSeparationController::authorize() {
+    if (!entitlementCheck_ || entitlementCheck_()) return true;
+    emit failed(makeError("analysis.pro_required"));
+    return false;
+}
 void EegSeparationController::openSource(const QString& path, const QString& csvUnit, bool preserveOnFailure) {
+    if (!authorize()) return;
     if (state_ == State::Exporting && publishing_ && publishing_->load()) return;
     if (preserveOnFailure && (isBusy() || path.isEmpty())) return;
     const auto previousSource = source_;
@@ -289,6 +295,7 @@ void EegSeparationController::setSettings(const SeparationSettings& settings) {
     settings_ = settings; invalidate(); setState(source_.path.isEmpty() ? State::Empty : State::Ready);
 }
 void EegSeparationController::start() {
+    if (!authorize()) return;
     if (isBusy() || source_.path.isEmpty()) return;
     const auto settings = settings_; const auto source = source_; const auto root = repoRoot_; const auto version = version_;
     try {
@@ -439,6 +446,7 @@ dsp::Spectrum separationComponentSpectrum(const SeparationOutput& output, int co
     return dsp::longestFiniteSegmentPsd(output.sources[static_cast<std::size_t>(component)], output.fs, maxFrequency);
 }
 void EegSeparationController::exportBundle(const QString& destination) {
+    if (!authorize()) return;
     if (isBusy() || !confirmed_ || !output_ || destination.isEmpty()) return;
     const auto output = output_; const auto labels = labels_; const auto root = repoRoot_; const auto version = version_;
     QPointer<EegSeparationController> owner(this);

@@ -1,6 +1,6 @@
 # BoundFree EEG Native
 
-BoundFree Community 的 C++17 / Qt6 脑电（EEG/LFP）上位机：信号滤波、波形展示、频谱分析、设备接入，以及脑电/眼电/肌电分离。原生主程序负责界面、绘图、DSP、授权与国际化，Python 边车负责科研文件读写。
+BoundFree Community 的 C++17 / Qt6 脑电（EEG/LFP）上位机：信号滤波、波形展示、频谱分析与设备接入。原生主程序负责界面、绘图、DSP、授权与国际化，Python 边车负责科研文件读写。
 
 ## GitHub 与 Gitee 的关系
 
@@ -20,16 +20,16 @@ GitHub 与 Gitee 均公开；协作权限、远端配置和单向同步规则统
 ```json
 {
   "schema_version": 1,
-  "product_name": "BoundFree EEG",
+  "product_name": "BoundFree-EEG/ECoG",
   "version": "0.2.2-beta.1",
   "release_channel": "beta",
   "ipc_protocol_version": 1
 }
 ```
 
-已实现文件浏览、原始/处理后数据切换、参考/滤波、频谱、播放与标注、视频同步、录制/导出，以及专用脑电/眼电离线分离工作区。Community 当前聚焦 EEG/LFP 与离线混合信号分析；Pro 的 Spike 采集产品独立维护。本仓库保留的 `bf_spike` 仅为历史原型，不是当前发布承诺。
+已实现文件浏览、原始/处理后数据切换、参考/滤波、频谱、播放与标注、视频同步、录制与导出。离线分离和连续 ICA 通过「工具 → ICA 成分分离」进入，需要独立 Pro 权益。相关源码和独立回归继续开源。Pro 的 Spike 采集产品独立维护。本仓库保留的 `bf_spike` 仅为历史原型，不是当前发布承诺。
 
-主线和 PR 均自动构建 Windows x64 Setup 与 Ubuntu 24.04 x86_64 归档。Beta1 的 annotated tag、独立双平台构建与 GitHub 草稿已生成并核对；当前仍是未公开的候选版，Gitee 尚无公开 Release，验收证据与待验项见 [Issue #5](https://github.com/boundfree/boundfree-community/issues/5)。真实分离效果、目标桌面/干净机/高 DPI、真实授权兼容、完整第三方分发许可及正式版组织签名仍待分别验收，当前不宣称 stable。
+主线和 PR 均自动构建 Windows x64 Setup 与 Ubuntu 24.04 x86_64 归档。Beta1 的 annotated tag、独立双平台构建与 GitHub 草稿已生成并核对；当前仍是未公开的候选版，Gitee 尚无公开 Release，验收证据与待验项见 [Issue #5](https://github.com/boundfree/boundfree-community/issues/5)。目标桌面/干净机/高 DPI、真实授权兼容、完整第三方分发许可及正式版组织签名仍待分别验收，当前不宣称 stable。
 
 ## 开源许可与商业扩展
 
@@ -48,7 +48,7 @@ GitHub 与 Gitee 均公开；协作权限、远端配置和单向同步规则统
 | 任务 | 入口 |
 | --- | --- |
 | 下载或重建安装包、更新版本和发布 | [版本与发布 SOP](docs/release-sop.md) |
-| 浏览、导出、脑电/眼电分离 | [分析操作说明](docs/analysis-guide.md) |
+| 波形浏览与导出 | [分析操作说明](docs/analysis-guide.md) |
 | 功能需求、建分支、PR 评审合入、同步与清理 | [提交与交付 SOP](docs/contribution-sop.md) |
 | 本地 WSL2 / Windows 构建 | [工具链说明](docs/toolchain-wsl2.md) |
 | 程序组成、代码位置与数据流 | [软件架构](docs/architecture-design.md) |
@@ -56,7 +56,6 @@ GitHub 与 Gitee 均公开；协作权限、远端配置和单向同步规则统
 | 契约、当前路线与验收边界 | [文档索引](docs/README.md) |
 | 代码代理 | [AGENTS.md](AGENTS.md) 与 [community-delivery skill](.agents/skills/community-delivery/SKILL.md)，支持 `$community-delivery` |
 
-首次体验分离可从菜单“文件 → 加载内置分离示例”开始；内置示例是自有数学混合源，不是 EEGdenoiseNet。真实记录需要确认通道用途、检查成分并人工标记来源，零线可能表示该组尚无成分；操作与限制见分析说明。
 
 
 

@@ -35,8 +35,7 @@ AppError appError(const DeviceError& error) {
     for (const auto& entry : error.params) params.insert(QString::fromStdString(entry.first), QString::fromStdString(entry.second));
     return makeError(QString::fromStdString(error.code), params, error.retryable);
 }
-std::vector<SimStream> simulatorConfig(int rate, bool icaMix) {
-    if (icaMix) return {icaSimulatorStream(rate)};
+std::vector<SimStream> simulatorConfig(int rate) {
     SimStream stream;
     stream.name = "Simulated EEG";
     stream.rate = {static_cast<std::uint32_t>(rate), 1};
@@ -64,7 +63,6 @@ struct AcquisitionController::State {
     AcquisitionViewSnapshot view;
     Command command = Command::None;
     int requestedRate = 250;
-    bool requestedIcaMix = false;
     Generation generation = 0;
     std::shared_ptr<SignalHub> hub;
     std::shared_ptr<SignalConsumer> history;
@@ -142,7 +140,6 @@ AcquisitionController::AcquisitionController(QString repoRoot, VersionInfo versi
         std::shared_ptr<SignalHub> hub;
         std::shared_ptr<SignalConsumer> history;
         std::optional<CaptureDescriptor> capture;
-        bool simulatorIcaMix = false;
         AcquisitionDiagnosticLog diagnostics;
         auto next = Clock::now();
         auto nextView = next;
@@ -161,13 +158,11 @@ AcquisitionController::AcquisitionController(QString repoRoot, VersionInfo versi
         while (true) {
             Command command;
             int rate;
-            bool icaMix;
             {
                 std::unique_lock<std::mutex> lock(state->mutex);
                 if (capture && simulator) state->wake.wait_until(lock, std::min(next, nextView), [&] { return state->command != Command::None; });
                 else state->wake.wait(lock, [&] { return state->command != Command::None; });
                 command = state->command; state->command = Command::None; rate = state->requestedRate;
-                icaMix = state->requestedIcaMix;
             }
             if (command == Command::Exit) {
                 diagnostics.flushStatistics(); diagnostics.write("shutdown"); diagnostics.close();
@@ -176,18 +171,17 @@ AcquisitionController::AcquisitionController(QString repoRoot, VersionInfo versi
                 break;
             }
             if (command == Command::Connect || command == Command::Configure) {
-                if (command == Command::Connect) diagnostics.open("simulator.in_process", true, {{"sample_rate", rate}, {"signal_profile", icaMix ? "ica_mix_v1" : "periodic"}});
+                if (command == Command::Connect) diagnostics.open("simulator.in_process", true, {{"sample_rate", rate}, {"signal_profile", "periodic"}});
                 else { diagnostics.flushStatistics(); diagnostics.write("configuration_requested", {{"sample_rate", rate}}); }
                 try {
-                    simulatorIcaMix = icaMix;
-                    simulator = std::make_unique<InProcessSimulator>(simulatorConfig(rate, icaMix), budget);
+                    simulator = std::make_unique<InProcessSimulator>(simulatorConfig(rate), budget);
                     const auto device = simulator->deviceDescriptor();
                     Generation generation;
                     { std::lock_guard<std::mutex> lock(state->mutex); generation = ++state->generation; }
                     session = std::make_unique<AcquisitionSession>(device, SessionId{newIdentity()}, generation);
                     { std::lock_guard<std::mutex> lock(state->mutex);
                       state->view.diagnosticLogPath = diagnostics.path();
-                      state->device = device; state->view.deviceName = QString::fromStdString(device.model) + (icaMix ? " — ICA mix" : "");
+                      state->device = device; state->view.deviceName = QString::fromStdString(device.model);
                       state->view.simulated = true; state->view.canConfigure = true; state->view.sampleRate = rate;
                       state->view.exactRate = {static_cast<std::uint32_t>(rate), 1};
                       state->view.connection = DeviceConnectionState::Connected;
@@ -208,9 +202,6 @@ AcquisitionController::AcquisitionController(QString repoRoot, VersionInfo versi
                 auto prepared = session->prepare(simulator->descriptors());
                 if (!prepared) { fail(*prepared.error); continue; }
                 capture = *prepared.value;
-                if (simulatorIcaMix) capture->metadata = {{"simulator_signal_profile", "ica_mix_v1"},
-                    {"simulator_generator", "boundfree.ica-mix.v1"}, {"simulator_channel_roles", "1,1,1,2,3"},
-                    {"simulator_mixing", "1,0.5,0.3;0.3,1.2,0.1;1,-0.2,1.1"}};
                 auto error = simulator->prepare(*capture);
                 if (!error) error = session->start(capture->capture_id);
                 if (!error) error = simulator->start(capture->capture_id);
@@ -330,7 +321,7 @@ bool AcquisitionController::hasActiveTasks() const {
            view.acquisition == DeviceAcquisitionState::Starting || view.acquisition == DeviceAcquisitionState::Streaming ||
            view.acquisition == DeviceAcquisitionState::Stopping || recorder_->isActive();
 }
-void AcquisitionController::connectSimulator(bool icaMix) {
+void AcquisitionController::connectSimulator() {
     cancelSignalWindow();
     if (activeSource_) {
         const auto current = snapshot();
@@ -339,7 +330,6 @@ void AcquisitionController::connectSimulator(bool icaMix) {
     }
     { std::lock_guard<std::mutex> lock(state_->mutex);
       if (state_->view.connection == DeviceConnectionState::Connected || state_->view.connection == DeviceConnectionState::Connecting) return;
-      state_->requestedIcaMix = icaMix;
       state_->view.connection = DeviceConnectionState::Connecting; state_->command = Command::Connect; }
     recorder_->clearResult();
     emit stateChanged(); state_->wake.notify_one();

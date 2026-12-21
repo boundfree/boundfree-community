@@ -30,6 +30,35 @@
       <source>app.menu.theme</source>
       <translation>[!! Theemee !!]</translation>
     </message>
+    <message><source>app.menu.tools</source><translation>［Tøølš］</translation></message>
+    <message><source>app.sleep.title</source><translation>［Šlëëp åñålÿšïš］</translation></message>
+    <message><source>app.pro.locked_feature</source><translation>{feature} (Prø ûñløçk)</translation></message>
+    <message><source>app.menu.help</source><translation>［Hëlp］</translation></message>
+    <message><source>app.help.guide</source><translation>［Fëåtûrë gûïdë］</translation></message>
+    <message><source>app.help.about</source><translation>［Åbøût &amp; šûppørt］</translation></message>
+    <message><source>app.help.close</source><translation>［Çløšë］</translation></message>
+    <message><source>app.help.version</source><translation>［Vëršïøñ {version}］</translation></message>
+    <message><source>app.help.description</source><translation>［BøûñdFrëë ËËG ïš å rëšëårçh åpplïçåtïøñ før åçqûïrïñg åñd åñålÿzïñg šçålp ËËG åñd ëlëçtrøçørtïçøgråphÿ (ECoG). Ït šûppørtš lïvë vïëwïñg, fïlë plåÿbåçk, šïgñål prøçëššïñg, ëvëñt mårkërš, åñd šÿñçhrøñïzëd vïdëø.］</translation></message>
+    <message><source>app.help.support</source><translation>［Çøñtåçt åñd šûppørt］</translation></message>
+    <message><source>app.help.email</source><translation>［Tëçhñïçål šûppørt åñd lïçëñšïñg］</translation></message>
+    <message><source>app.help.feedback</source><translation>［Rëpørt åñ ïššûë øñ GïtHûb］</translation></message>
+    <message><source>app.help.feedback_hint</source><translation>［Ïñçlûdë thë šøftwårë vëršïøñ åñd štëpš tø rëprødûçë thë ïššûë. Këëp råw rëçørdïñgš, pårtïçïpåñt ïñførmåtïøñ, åñd lïçëñšë këÿš øût øf pûblïç rëpørtš.］</translation></message>
+    <message><source>app.help.topic.files</source><translation>［Fïlëš åñd plåÿbåçk］</translation></message>
+    <message><source>app.help.body.files</source><translation>［Ûšë Fïlë tø øpëñ åñ ËËG dåtå fïlë ør å dëvïçë rëçørdïñg føldër. Før rëçørdïñgš wïth mûltïplë štrëåmš, šëlëçt thë štrëåm ÿøû wåñt tø vïëw.\ñÛšë thë çøñtrølš bëløw thë wåvëførm tø plåÿ, ådjûšt plåÿbåçk špëëd, ør šëëk. Whïlë påûšëd, dråg thë wåvëførm tø brøwšë ëårlïër ør låtër šëçtïøñš.］</translation></message>
+    <message><source>app.help.topic.waveform</source><translation>［Wåvëførm vïëwër］</translation></message>
+    <message><source>app.help.body.waveform</source><translation>［Ådjûšt thë tïmë wïñdøw åñd åmplïtûdë åbøvë thë wåvëførm. Ëñåblë åûtømåtïç åmplïtûdë šçålïñg tø fït thë dïšplåÿ tø thë šïgñål.\ñÏñ thë vïëwër, Çtrl + šçrøll zøømš ïñ tïmë, Šhïft + šçrøll çhåñgëš thë dïšplåÿëd åmplïtûdë, åñd šçrøllïñg åløñë møvëš thrøûgh çhåññëlš. Dïšplåÿ çhåñgëš lëåvë thë ørïgïñål dåtå ïñtåçt.］</translation></message>
+    <message><source>app.help.topic.channels</source><translation>［Çhåññëlš åñd fïltërš］</translation></message>
+    <message><source>app.help.body.channels</source><translation>［Ïñ Çhåññëlš, šëlëçt thë çhåññëlš tø šhøw. Ëåçh røw håš ïñdëpëñdëñt løw-påšš, hïgh-påšš, åñd ñøtçh šëttïñgš åñd šwïtçhëš. Thë ñøtçh šûppørtš hårmøñïçš ûp tø 50 tïmëš thë fûñdåmëñtål, wïth øñlÿ frëqûëñçïëš bëløw Ñÿqûïšt åpplïëd.\ñÛšë Tøølš → Wåvëførm prëvïëw šëttïñgš tø šëlëçt råw ør prøçëššëd dïšplåÿ dåtå, å rëfërëñçë, åñd å prøçëššïñg mødë. Fïltër prëvïëw ïš åvåïlåblë ïñ thë båšë ëdïtïøñ.］</translation></message>
+    <message><source>app.help.topic.analysis</source><translation>［Špëçtrål åñålÿšïš］</translation></message>
+    <message><source>app.help.body.analysis</source><translation>［Thë Åñålÿšïš påñël ûšëš thë çûrrëñt wåvëførm wïñdøw åñd prëvïëw dåtå. Pøwër špëçtrål dëñšïtÿ šhøwš høw pøwër ïš dïštrïbûtëd åçrøšš frëqûëñçïëš. Ÿøû çåñ ålšø šwïtçh tø thë FFT åmplïtûdë špëçtrûm. Thë ŠTFT špëçtrøgråm šhøwš høw frëqûëñçÿ çøñtëñt çhåñgëš øvër tïmë.\ñÇøhërëñçë çømpårëš twø çhåññëlš åçrøšš frëqûëñçïëš. Šëlëçt çhåññëlš åñd ådjûšt thë dïšplåÿëd frëqûëñçÿ råñgë ïñ thë rëlëvåñt tåb.］&#10;[!! Ŵïţħ IČÅ, šëlëçt Tøølš → IČÅ çømpøñëñt šëpåråtïøñ tø üšë å fïļë, ŕåŵ ŵåṽëföŕḿ šëĝḿëñţ, öŕ ðëṽïçë ðåţå ïñ å šëþåŕåţë ŵïñðöŵ. !!]</translation></message>
+    <message><source>app.help.body.markers</source><translation>［Ïñ Åñålÿšïš → Ëvëñt mårkërš, tûrñ øñ Mårkër mødë, çlïçk thë wåvëførm, åñd ëñtër å låbël. Vïëw tïmëštåmpš, ëdït låbëlš, dëlëtë mårkërš, ør ëxpørt ÇŠV hërë.\ñMårkërš wïthïñ åñ ëxpørtëd ËËG šëgmëñt årë šåvëd åløñg wïth thë šëgmëñt.］</translation></message>
+    <message><source>app.help.topic.device</source><translation>［Dëvïçëš åñd rëçørdïñg］</translation></message>
+    <message><source>app.help.body.device</source><translation>［Öpëñ thë çøññëçtïøñ wïñdøw frøm Dëvïçë. Çhøøšë thë šïmûlåtør ør thë çøññëçtïøñ tÿpë før ÿøûr hårdwårë, thëñ çøññëçt tø vïëw lïvë wåvëførmš.\ñÛšë thë rëçørdïñg çøñtrølš tø çhøøšë å šåvë løçåtïøñ åñd štårt rëçørdïñg. Frëëzïñg thë lïvë dïšplåÿ lëåvëš åçqûïšïtïøñ åñd råw rëçørdïñg rûññïñg. Åftër štøppïñg åñd šåvïñg, øpëñ thë rëçørdïñg føldër frøm Fïlë tø rëplåÿ ït.］</translation></message>
+    <message><source>app.help.topic.export</source><translation>［Dåtå ëxpørt åñd Prø］</translation></message>
+    <message><source>app.help.body.export</source><translation>［Ûñdër Fïlë → Ëxpørt šëgmëñt, çhøøšë thë tïmë råñgë, førmåt (ËDF, HDF5, ør ÇŠV), åñd dåtå tÿpë, thëñ çhøøšë å šåvë løçåtïøñ. Råw dåtå ïš thë dëfåûlt.\ñFïltërëd dåtå ëxpørt ïš å Prø fëåtûrë. Thë øptïøñ ïš dïšåblëd ûñtïl ÿøû åçtïvåtë å šëpåråtë Prø lïçëñšë ûñdër Hëlp → Åçtïvåtë Prø. Prëvïëw, åñålÿšïš, åñd råw dåtå ëxpørt rëmåïñ åvåïlåblë.］</translation></message>
+    <message><source>app.help.body.video</source><translation>［Öffšët ïš thë šïgñål tïmë øf thë fïršt vïdëø fråmë ïñ šëçøñdš. Ëñtër +2 ïf thë vïdëø štårtëd 2 šëçøñdš låtër, ør −2 ïf ït štårtëd 2 šëçøñdš ëårlïër. Šëlëçt Åpplÿ tø ålïgñ thë tïmëlïñëš.\ñDråg thë Vïdëø šÿñç tïtlë bår ør šëlëçt Pøp øût tø øpëñ å šëpåråtë wïñdøw. Tø døçk ït ågåïñ, dråg thë tïtlë bår bëløw thë wåvëførm ør šëlëçt Døçk.］</translation></message>
+    <message><source>app.help.topic.interface</source><translation>［Ïñtërfåçë åñd rëšøûrçëš］</translation></message>
+    <message><source>app.help.body.interface</source><translation>［Ûšë Vïëw tø šhøw ør hïdë thë Çhåññëlš, Åñålÿšïš, åñd Vïdëø påñëlš. Ûšë Låñgûågë åñd Thëmë tø çhåñgë thë ïñtërfåçë låñgûågë åñd šwïtçh bëtwëëñ lïght åñd dårk.\ñThë ÇPÛ åñd mëmørÿ bårš bÿ thë wåvëførm tøølbår šhøw šÿštëm-wïdë ûšë. Grëëñ mëåñš ûp tø 50%, øråñgë mëåñš øvër 50% thrøûgh 80%, åñd rëd mëåñš øvër 80%. Ïf ûšågë štåÿš hïgh, trÿ å šhørtër tïmë wïñdøw ør påûšë åñålÿšïš ÿøû dø ñøt ñëëd.］</translation></message>
     <message>
       <source>app.theme.light</source>
       <translation>[!! Liight !!]</translation>
@@ -101,10 +130,6 @@
     <message>
       <source>app.browser.amplitude</source>
       <translation>[!! Aampliitudee !!]</translation>
-    </message>
-    <message>
-      <source>app.browser.first_channel</source>
-      <translation>[!! Fiirst chaanneel !!]</translation>
     </message>
     <message>
       <source>app.browser.channels</source>
@@ -391,6 +416,7 @@
     </message>
     <message><source>app.playback.play</source><translation>[!! Plaay !!]</translation></message>
     <message><source>app.playback.pause</source><translation>[!! Paauusee !!]</translation></message>
+    <message><source>app.processing.move_panel</source><translation>[Drag the handle to move, drag to the lower-right dock, double-click, or press Home to return.]</translation></message>
     <message><source>app.playback.speed</source><translation>[!! Speeed !!]</translation></message>
     <message><source>app.marker.mode</source><translation>[!! Maarkeer moodee !!]</translation></message>
     <message><source>app.marker.mode_tooltip</source><translation>[!! Cliick the waaveefoorm too aadd aan eevent maarkeer !!]</translation></message>
@@ -403,6 +429,10 @@
     <message><source>app.marker.export</source><translation>[!! Expoort CSV !!]</translation></message>
     <message><source>app.marker.add_title</source><translation>[!! Aadd maarkeer !!]</translation></message>
     <message><source>app.marker.add_prompt</source><translation>[!! Tiimee: {time} s; eenteer aa laabeel (ooptiioonaal) !!]</translation></message>
+    <message><source>app.video.dock</source><translation>［Đøçk］</translation></message>
+    <message><source>app.video.undock</source><translation>［Pøþ øût］</translation></message>
+    <message><source>app.video.hide</source><translation>［Hïđë vïđëø þåñël］</translation></message>
+    <message><source>app.video.drag_hint</source><translation>［Đråg thë tïtlë bår. Đrøþ bëløw thë wåvëƒørm tø đøçk.］</translation></message>
     <message><source>app.video.panel</source><translation>[!! Viideeo syync paaneel !!]</translation></message>
     <message><source>app.video.open</source><translation>[!! Oopeen viideeo !!]</translation></message>
     <message><source>app.video.offset</source><translation>[!! Ooffset !!]</translation></message>
@@ -427,6 +457,20 @@
     <message><source>app.record.status</source><translation>[!! REC {elapsed}; saamplees {samples}; drooppeed {dropped} !!]</translation></message>
     <message><source>app.record.low_disk</source><translation>[!! Diisk spaacee beloow 500 MiB; REC {elapsed}; saamplees {samples}; drooppeed {dropped} !!]</translation></message>
     <message><source>app.export.action</source><translation>[!! Eexpoort seegmeent !!]</translation></message>
+    <message><source>app.export.format</source><translation>［Öûtþût ƒørmåt］</translation></message>
+    <message><source>app.export.data</source><translation>［Öûtþût đåtå］</translation></message>
+    <message><source>app.export.raw</source><translation>［Råw đåtå］</translation></message>
+    <message><source>app.export.filtered</source><translation>［Fïltërëđ đåtå］</translation></message>
+    <message><source>app.export.format_mismatch</source><translation>［Üsë å ƒïlë ëxtëñsïøñ ƒør {format}.］</translation></message>
+    <message><source>app.signal.preview_settings</source><translation>［Wåvëƒørm þrèvïëw sëttïñgs］</translation></message>
+    <message><source>app.pro.activate</source><translation>［Åçtïvåtë Pro］</translation></message>
+    <message><source>app.pro.activated</source><translation>［Pro ïs åçtïvë.］</translation></message>
+    <message><source>app.pro.unconfigured</source><translation>［Thïs bûïlđ çåññøt åçtïvåtë Pro. Çøñtåçt ÿøûr åđmïñïstråtør.］</translation></message>
+    <message><source>error.export.pro_required</source><translation>［Pro ƒëåtûrë］</translation></message>
+    <message><source>error.analysis.pro_required</source><translation>[!! Þŕö fëåţüŕë !!]</translation></message>
+    <message><source>app.brand.wordmark</source><translation>BoundFree</translation></message>
+    <message><source>app.ica.title</source><translation>[!! IČÅ çöḿþöñëñţ šëþåŕåţïöñ !!]</translation></message>
+    <message><source>app.ica.use_browser</source><translation>[!! Üšë ŕåŵ ŵåṽëföŕḿ šëĝḿëñţ !!]</translation></message>
     <message><source>app.export.title</source><translation>[!! Eexpoort EEG seegmeent !!]</translation></message>
     <message><source>app.export.start</source><translation>[!! Staart tiimee (s) !!]</translation></message>
     <message><source>app.export.end</source><translation>[!! Eend tiimee (s) !!]</translation></message>
@@ -539,14 +583,6 @@
       <translation>[!! Frequency limit !!]</translation>
     </message>
     <message>
-      <source>app.analysis.input_signal</source>
-      <translation>[!! Input signal !!]</translation>
-    </message>
-    <message>
-      <source>app.analysis.preprocessing_hint</source>
-      <translation>[!! Preprocessing settings are in the left sidebar. !!]</translation>
-    </message>
-    <message>
       <source>app.processing.notch_summary</source>
       <translation>[!! Notch {frequencies} Hz !!]</translation>
     </message>
@@ -581,10 +617,6 @@
     <message>
       <source>app.signal.mode_hint</source>
       <translation>[!! Switch the waveform and analysis input. Filter and reference settings are retained. ~~~ !!]</translation>
-    </message>
-    <message>
-      <source>app.signal.raw_hint</source>
-      <translation>[!! Using raw data without re-referencing or filtering. Processing settings are retained. ~~~ !!]</translation>
     </message>
     <message>
       <source>app.export.choose_path</source>
@@ -2323,5 +2355,22 @@ When playback is paused and annotation mode is off, drag or use Left/Right to br
     <message><source>app.device.wifi_power_notice</source><translation>［Fôr 16 chánñéls, cônñéct thé éxpañsíôn bôárd béfôré pôwér-ûp. Thé côûnt ís sét át pôwér-ûp; pôwér ôff áñd réstárt áftér cháñgíñg thé bôárd.］</translation></message>
     <message><source>error.device.rt_bci_unrecognized_stream</source><translation>［Cánñôt récôgnízé thé stréám. Chéck thé dévícé, ôr fôrcé chánnél côûnt íñ Ádváncéd áñd rétry.］</translation></message>
     <message><source>error.device.channel_count_adjusted</source><translation>［Détected chánñél côûnt dífférs frôm thé fôrcéd válûé. Ûsíñg thé détectéd côûnt.］</translation></message>
-  </context>
+    <message><source>app.browser.display_channels</source><translation>⟦Ŵàvëƒöřm çħàññëļ vïšïƀïļïţý⟧</translation></message>
+    <message><source>app.processing.global_reference</source><translation>⟦Ġļöƀàļ řëřëƒëřëñçïñĝ⟧</translation></message>
+    <message><source>app.processing.filter_scope</source><translation>⟦Ƒïļţëř šçöþë⟧</translation></message>
+    <message><source>app.processing.global_filter_scope_hint</source><translation>⟦Àþþļÿ ţħïš řöŵ’š ƒïļţëřš ţö àļļ çħàññëļš. Çļëàř ţö řëšţöřë ïñðïṽïðüàļ šëţţïñğš.⟧</translation></message>
+    <message><source>app.processing.all_channels</source><translation>⟦Àļļ çħàññëļš⟧</translation></message>
+    <message><source>app.processing.checked_channels</source><translation>⟦Çħëçķëđ çħàññëļš öñļý⟧</translation></message>
+    <message><source>app.processing.scoped_bandpass</source><translation>⟦Ɓàñđþàšš ƒïļţëř⟧</translation></message>
+    <message><source>app.processing.checked_scope_summary</source><translation>⟦Ƒïļţëř šçöþë: {count} çħëçķëđ çħàññëļš⟧</translation></message>
+    <message><source>app.processing.highpass</source><translation>[High-pass]</translation></message>
+  <message><source>app.processing.lowpass</source><translation>[Low-pass]</translation></message>
+  <message><source>app.processing.channel_notch</source><translation>[Nøtçh]</translation></message>
+  <message><source>app.processing.max_multiple</source><translation>[Max. multiple]</translation></message>
+  <message><source>app.processing.channel_invalid</source><translation>[Frequencies must be below {nyquist} Hz. When both cutoffs are enabled, high-pass must be below low-pass.]</translation></message>
+  <message><source>app.processing.return_panel</source><translation>[Return to dock]</translation></message>
+  <message><source>app.resource.cpu</source><translation>[CPU]</translation></message>
+  <message><source>app.resource.memory</source><translation>[Memory]</translation></message>
+  <message><source>app.resource.system_usage</source><translation>[System CPU and physical memory usage. Updates once per second.]</translation></message>
+</context>
 </TS>

@@ -26,7 +26,9 @@ WaveformWidget::WaveformWidget(QWidget* parent) : QWidget(parent) {
 }
 
 QRectF WaveformWidget::waveformPlotArea() const {
-    QRectF area = plot::plotArea(*this, plot::kWaveformMargins);
+    auto margins = plot::kWaveformMargins;
+    margins.bottom = std::max(margins.bottom, 2 * fontMetrics().height() + 11);
+    QRectF area = plot::plotArea(*this, margins);
     if (channelScroll_->maximum() > 0) area.setRight(area.right() - channelScroll_->sizeHint().width());
     return area;
 }
@@ -42,7 +44,7 @@ void WaveformWidget::updateChannelScroll() {
     int count = 0;
     for (int ch = std::max(0, viewState_.firstVisibleChannel); ch < static_cast<int>(slice_.data.size()); ++ch)
         if (viewState_.isChannelVisible(ch)) ++count;
-    const QRectF area = plot::plotArea(*this, plot::kWaveformMargins);
+    const QRectF area = waveformPlotArea();
     const int available = std::max(1, static_cast<int>(area.height()));
     channelScroll_->setRange(0, std::max(0, count * 110 - available));
     channelScroll_->setPageStep(available);
@@ -326,7 +328,7 @@ void WaveformWidget::paintEvent(QPaintEvent*) {
     painter.save();
     painter.translate(12.0, plotArea.center().y());
     painter.rotate(-90.0);
-    painter.drawText(QRectF(-plotArea.height() * 0.5, -8.0, plotArea.height(), 16.0),
+    painter.drawText(QRectF(-plotArea.height() * 0.5, -textHeight * 0.5, plotArea.height(), textHeight),
                      Qt::AlignCenter, amplitudeAxisLabel_);
     painter.restore();
 

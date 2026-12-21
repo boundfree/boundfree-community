@@ -92,6 +92,20 @@ int main(int argc, char** argv) {
         check(s.channelBandpassOverrideCount() == 2, "override: override count == 2");
     }
 
+    // Independent cutoff switches preserve the editable frequencies.
+    {
+        bf::ProcessingViewState s;
+        s.setChannelBandpass(0, {true, 5.0, 40.0, false, true});
+        s.setChannelBandpass(1, {true, 5.0, 40.0, true, false});
+        s.setChannelBandpass(2, {false, 5.0, 40.0, false, false});
+        const auto cfg = s.toConfig(fs, nChannels);
+        check(channelEquals(cfg.bandpass[0], true, 0.0, 40.0), "lowpass only");
+        check(channelEquals(cfg.bandpass[1], true, 5.0, 0.0), "highpass only");
+        check(channelEquals(cfg.bandpass[2], false, 0.0, 0.0), "both cutoffs off");
+        check(s.perChannelBandpass.at(2).low == 5.0 && s.perChannelBandpass.at(2).high == 40.0,
+              "disabled cutoffs retain values");
+    }
+
     // ----- (c) clearAll returns to global ----------------------------------
     {
         bf::ProcessingViewState s;

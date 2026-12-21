@@ -3,7 +3,6 @@
 #include "ui/main_window.h"
 #include "ui/collapsible_panel.h"
 #include <QScrollArea>
-#include <QFontMetrics>
 #include <QApplication>
 #include <QDialog>
 #include <QDir>
@@ -90,7 +89,6 @@ inline int smokeDeviceWaveform(int argc, char** argv, const VersionInfo& version
     if (!dialog->isVisible() || !window.findChild<QWidget*>("deviceConnectionAlternatives")->isHidden()) return fail("advanced_connections_default");
     if (!screenshot("connections-zh_CN.png", dialog)) return fail("connection_screenshot");
     connections->setChecked(true);
-    window.findChild<QComboBox*>("deviceSimulatorProfile")->setCurrentIndex(1);
     window.findChild<QPushButton*>("deviceSelectSimulator")->click();
     if (!until([&] { return controller->snapshot().acquisition == DeviceAcquisitionState::Streaming &&
         controller->snapshot().samples >= 1500 && !waveform->cachedDisplayModel().sampleTimes.empty(); })) return fail("connect_directly_to_waveform");
@@ -175,54 +173,56 @@ inline int smokeDeviceWaveform(int argc, char** argv, const VersionInfo& version
     key(Qt::Key_Space);
     if (!until([&] { return !freeze->isChecked() && waveform->timeRange().second > pausedRange.second; })) return fail("space_returns_to_latest");
     if (!screenshot("live-zh_CN.png")) return fail("live_screenshot");
-    window.resize(1774,1000); window.findChild<QTabWidget*>("eegParameterTabs")->setCurrentIndex(1); wait(50);
-    const auto headingY=[&](const char* name){auto* heading=window.findChild<QLabel*>(name);return heading->mapTo(&window,QPoint()).y();};
-    if(std::abs(headingY("eegWaveformHeading")-headingY("eegAnalysisHeading"))>8)
-        return fail("legacy_column_headers_alignment");
+    window.resize(1774,1000); wait(50);
+    if (window.findChild<QLabel*>("eegWaveformHeading") || window.findChild<QLabel*>("eegAnalysisHeading"))
+        return fail("redundant_workspace_headings");
+    auto* waveformToolbar = window.findChild<QWidget*>("eegSignalToolbar");
+    auto* analysisTabs = window.findChild<QTabWidget*>("eegAnalysisTabs");
+    if (!waveformToolbar || !analysisTabs || analysisTabs->count() != 4)
+        return fail("missing_workspace_controls");
     if(window.findChild<QPushButton*>("deviceAcquire")->mapTo(&window,QPoint()).y()<waveform->mapTo(&window,QPoint(0,waveform->height())).y())
         return fail("transport_controls_above_workbench");
     if(viewWindow->isVisible() || viewChannel->isVisible())return fail("duplicate_live_view_controls");
     auto* columns=window.findChild<QSplitter*>("eegWorkspaceSplitter");
-    const auto originalSizes=columns->sizes();
-    for(int index:{1,2}) {
-        auto* handle=columns->handle(index);
-        const auto before=columns->sizes();
+    auto* toolColumn = window.findChild<QSplitter*>("eegToolColumn");
+    for (auto* splitter : {columns, toolColumn}) {
+        auto* handle = splitter->handle(1);
+        const auto before = splitter->sizes();
+        const bool horizontal = splitter->orientation() == Qt::Horizontal;
+        const QPointF delta = horizontal ? QPointF(-35, 0) : QPointF(0, -35);
         const QPointF start=handle->rect().center();
         const QPointF global=handle->mapToGlobal(start.toPoint());
         QMouseEvent press(QEvent::MouseButtonPress,start,global,Qt::LeftButton,Qt::LeftButton,Qt::NoModifier);
         QApplication::sendEvent(handle,&press);
-        QMouseEvent move(QEvent::MouseMove,start+QPointF(35,0),global+QPointF(35,0),Qt::NoButton,Qt::LeftButton,Qt::NoModifier);
+        QMouseEvent move(QEvent::MouseMove,start+delta,global+delta,Qt::NoButton,Qt::LeftButton,Qt::NoModifier);
         QApplication::sendEvent(handle,&move);
-        QMouseEvent release(QEvent::MouseButtonRelease,start,global+QPointF(35,0),Qt::LeftButton,Qt::NoButton,Qt::NoModifier);
+        QMouseEvent release(QEvent::MouseButtonRelease,start,global+delta,Qt::LeftButton,Qt::NoButton,Qt::NoModifier);
         QApplication::sendEvent(handle,&release);wait(20);
-        if(before==columns->sizes())return fail("splitter_drag");
+        if(before==splitter->sizes())return fail("splitter_drag");
         handle->setFocus();
-        const auto beforeKey = columns->sizes();
-        QKeyEvent right(QEvent::KeyPress, Qt::Key_Right, Qt::NoModifier);
+        const auto beforeKey = splitter->sizes();
+        QKeyEvent right(QEvent::KeyPress, horizontal ? Qt::Key_Right : Qt::Key_Down, Qt::NoModifier);
         QApplication::sendEvent(handle, &right);wait(20);
-        if (columns->sizes() == beforeKey || handle->toolTip().isEmpty()
+        if (splitter->sizes() == beforeKey || handle->toolTip().isEmpty()
             || handle->accessibleName().isEmpty()) return fail("splitter_keyboard_accessibility");
-        columns->setSizes(originalSizes);wait(20);
+        splitter->setSizes(before);wait(20);
     }
     if(!screenshot("live-1774-zh_CN.png"))return fail("wide_layout_screenshot");
-    auto* parameters = window.findChild<QTabWidget*>("eegParameterTabs");
-    parameters->setCurrentIndex(0);
+    auto* channelSection = window.findChild<QWidget*>("eegChannelPanel");
+    auto* channelScroll = window.findChild<QScrollArea*>("eegChannelScroll");
+    if (!channelSection || !channelScroll || !channelSection->isAncestorOf(channelScroll))
+        return fail("missing_channel_tools");
     for (const QSize desktop : {QSize(1920, 1080), QSize(2560, 1440)}) {
         window.resize(desktop); wait(50);
-        auto* panel = window.findChild<CollapsiblePanel*>();
-        auto* channelTab = parameters->widget(0);
-        auto* scroll = channelTab->findChild<QScrollArea*>();
-        if (!panel || !scroll || scroll->height() < channelTab->height() / 2 ||
-            scroll->mapTo(channelTab, QPoint()).y() > 100)
+        if (channelScroll->height() < 60 || channelScroll->mapTo(channelSection, QPoint()).y() > 100)
             return fail("desktop_channel_scroll_geometry");
-        auto* navigation = window.findChild<QTabBar*>("eegWorkspaceNavigation");
-        if (!navigation || navigation->height() < 34 || QFontMetrics(navigation->font()).height() < 14)
-            return fail("desktop_navigation_readability");
+        if (!waveformToolbar->isVisible() || !analysisTabs->isVisible())
+            return fail("desktop_workspace_controls_hidden");
         if (!screenshot(QString("live-desktop-%1-zh_CN.png").arg(desktop.width())))
             return fail("desktop_screenshot");
     }
-    window.resize(1774, 1000); parameters->setCurrentIndex(1); wait(30);
-    auto* grip=columns->handle(2);
+    window.resize(1774, 1000); wait(30);
+    auto* grip=toolColumn->handle(1);
     QEnterEvent enter(grip->rect().center(),grip->rect().center(),grip->mapToGlobal(grip->rect().center()));
     QApplication::sendEvent(grip,&enter);wait(20);
     if(!screenshot("splitter-hover-zh_CN.png"))return fail("hover_screenshot");

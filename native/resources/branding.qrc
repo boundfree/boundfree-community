@@ -1,8 +1,8 @@
 <RCC>
     <qresource prefix="/branding">
-        <file alias="logo_with_text.png">../assets/branding/BoundFree_LOGO_WithText.png</file>
-        <file alias="logo_no_text.png">../assets/branding/BoundFree_LOGO_NoText.png</file>
         <file alias="app_icon.png">../assets/branding/BoundFree_app_icon.png</file>
+        <file alias="wordmark_mask.png">../assets/branding/BoundFree_wordmark_mask.png</file>
+        <file alias="Sriracha-Regular.ttf">../third_party/sriracha/Sriracha-Regular.ttf</file>
     </qresource>
     <qresource prefix="/controls">
         <file alias="up-light.xpm">controls/up-light.xpm</file>

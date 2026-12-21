@@ -29,7 +29,6 @@ VideoPanel::VideoPanel(I18nService* i18n, QWidget* parent)
     layout->setSpacing(4);
 
     auto* header = new ControlFlowLayout(nullptr);
-    titleLabel_ = new QLabel(this);
     openButton_ = new QPushButton(this);
     offsetLabel_ = new QLabel(this);
     offsetSpin_ = new QDoubleSpinBox(this);
@@ -41,7 +40,6 @@ VideoPanel::VideoPanel(I18nService* i18n, QWidget* parent)
     fileLabel_ = new QLabel(this);
     fileLabel_->setTextInteractionFlags(Qt::TextSelectableByMouse);
 
-    header->addWidget(titleLabel_);
     header->addWidget(openButton_);
     header->addWidget(offsetLabel_);
     header->addWidget(offsetSpin_);
@@ -177,7 +175,7 @@ QString VideoPanel::statusSummary() const {
 }
 
 void VideoPanel::retranslateUi() {
-    titleLabel_->setText(i18n_->text("app.video.panel"));
+    setWindowTitle(i18n_->text("app.video.panel"));
     openButton_->setText(i18n_->text("app.video.open"));
     offsetLabel_->setText(i18n_->text("app.video.offset"));
     offsetSpin_->setToolTip(i18n_->text("app.video.offset_tooltip"));

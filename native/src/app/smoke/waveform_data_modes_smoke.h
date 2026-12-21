@@ -6,7 +6,14 @@
 #include <QApplication>
 #include <QDir>
 #include <QEventLoop>
+#include <QFile>
+#include <QFileDialog>
+#include <QFileInfo>
+#include <QMessageBox>
+#include <QMenu>
+#include <QPlainTextEdit>
 #include <QPushButton>
+#include <QRadioButton>
 #include <QStyleOptionComboBox>
 #include <QTimer>
 #include <QWheelEvent>
@@ -17,6 +24,7 @@
 #include <iostream>
 
 inline int smokeWaveformDataModes(int argc, char** argv, const bf::VersionInfo& version, const QString& repoRoot) {
+    QApplication::setAttribute(Qt::AA_DontUseNativeDialogs);
     QApplication app(argc, argv);
     bf::I18nService i18n(repoRoot);
     QString error;
@@ -79,23 +87,123 @@ inline int smokeWaveformDataModes(int argc, char** argv, const bf::VersionInfo& 
     if (!matches(input.waveform)) return fail("raw_on_reload");
     bf::ExportSegmentDialog dialog(&i18n, 8, 1, 4, false, window.processingSummary(), &window);
     if (dialog.processed() || dialog.startTime() != 1 || dialog.endTime() != 4) return fail("export_defaults");
-    auto* exportMode = dialog.findChild<QComboBox*>("eegExportDataMode");
+    auto* preview = window.findChild<QDialog*>("signalPreviewSettings");
+    auto* settings = window.findChild<QWidget*>("signalExportSettings");
+    auto* fileMenu = window.findChild<QMenu*>("fileMenu");
+    auto* playbackBar = window.findChild<QWidget*>("eegPlaybackBar");
+    auto* exportAction = window.findChild<QAction*>("fileExportAction");
+    auto* format = settings ? settings->findChild<QComboBox*>("signalExportFormat") : nullptr;
+    auto* raw = settings ? settings->findChild<QRadioButton*>("signalExportRaw") : nullptr;
+    auto* filtered = settings ? settings->findChild<QRadioButton*>("signalExportFiltered") : nullptr;
+    auto* activation = window.findChild<QAction*>("proActivationAction");
+    auto* helpMenu = window.findChild<QMenu*>("eegHelpMenu");
+    auto* toolsMenu = window.findChild<QMenu*>("toolsMenu");
+    auto* previewAction = window.findChild<QAction*>("eegWaveformPreviewAction");
+    if (!preview || !format || !raw || !filtered || !activation || !preview->isAncestorOf(mode)
+        || window.findChild<QWidget*>("signalAdvancedProcessing") || settings->isVisible()
+        || format->count() != 3 || format->currentText() != "EDF" || !raw->isChecked()) return fail("export_settings");
+    if (!fileMenu || !exportAction || !fileMenu->actions().contains(exportAction) || !exportAction->isEnabled()
+        || exportAction->text() != i18n.text("app.export.action") || !playbackBar) return fail("file_export_action");
+    if (!helpMenu || !helpMenu->actions().contains(activation) || fileMenu->actions().contains(activation)
+        || !toolsMenu || !previewAction || !toolsMenu->actions().contains(previewAction)
+        || !previewAction->isEnabled() || preview->isVisible()) return fail("tools_help_actions");
+    previewAction->trigger();
+    app.processEvents();
+    if (!preview->isVisible() || preview->isModal() || !mode->isVisible()) return fail("preview_open");
+    preview->close();
+    for (auto* button : playbackBar->findChildren<QToolButton*>())
+        if (button->defaultAction() == exportAction) return fail("playback_export_duplicate");
+    mode->setCurrentIndex(1);
+    if (!raw->isChecked() || !matches(expected)) return fail("independent_export_mode");
+    mode->setCurrentIndex(0);
+
+    const auto testLicense = qEnvironmentVariable("BF_TEST_PRO_LICENSE_FILE");
+    if (!testLicense.isEmpty()) {
+        if (filtered->isEnabled()) return fail("pro_starts_locked");
+        QFile keyFile(testLicense);
+        if (!keyFile.open(QIODevice::ReadOnly)) return fail("test_license_missing");
+        bool invalidStayedLocked = false;
+        bool activated = false;
+        QTimer::singleShot(0, &window, [&] {
+            auto* modal = qobject_cast<QDialog*>(QApplication::activeModalWidget());
+            if (!modal) return;
+            auto* key = modal->findChild<QPlainTextEdit*>("proOfflineKey");
+            auto* button = modal->findChild<QPushButton*>("proActivateButton");
+            if (!key || !button) { modal->reject(); return; }
+            key->setPlainText("invalid");
+            button->click();
+            invalidStayedLocked = modal->isVisible() && !filtered->isEnabled();
+            const auto fixtures = QFileInfo(testLicense).dir();
+            for (const auto* name : {"expired.lic", "wrong-machine.lic", "base-scope.lic"}) {
+                QFile rejected(fixtures.filePath(QString::fromLatin1(name)));
+                if (!rejected.exists()) continue;
+                if (!rejected.open(QIODevice::ReadOnly)) { invalidStayedLocked = false; break; }
+                key->setPlainText(QString::fromUtf8(rejected.readAll()));
+                button->click();
+                invalidStayedLocked = invalidStayedLocked && modal->isVisible() && !filtered->isEnabled();
+                if (!modal->isVisible()) break;
+            }
+            if (!invalidStayedLocked) { modal->reject(); return; }
+            key->setPlainText(QString::fromUtf8(keyFile.readAll()));
+            button->click();
+            activated = filtered->isEnabled();
+            if (!activated) modal->reject();
+            QTimer::singleShot(0, &window, [&] {
+                if (auto* result = qobject_cast<QMessageBox*>(QApplication::activeModalWidget())) result->accept();
+            });
+        });
+        activation->trigger();
+        if (!invalidStayedLocked || !activated || !raw->isChecked()) return fail("pro_activation");
+        filtered->click();
+        if (!filtered->isChecked() || mode->currentIndex() != 0) return fail("pro_selection_independent");
+        raw->click();
+    }
+    if (!filtered->isEnabled()) {
+        filtered->click();
+        const auto lockedText = i18n.text("app.pro.locked_feature", {{"feature", i18n.text("app.export.filtered")}});
+        if (filtered->isChecked() || !raw->isChecked()
+            || filtered->text() != lockedText) return fail("locked_filtered");
+    }
+
+    bool selectedFormatApplied = false;
+    bool optionsInDialog = false;
+    const QString directory = qEnvironmentVariable("BF_LAYOUT_SCREENSHOT_DIR");
+    if (!directory.isEmpty()) QDir().mkpath(directory);
+    QTimer::singleShot(0, &window, [&] {
+        auto* range = qobject_cast<QDialog*>(QApplication::activeModalWidget());
+        if (!range) return;
+        optionsInDialog = range->objectName() == "eegExportSegmentDialog" && range->isAncestorOf(settings)
+            && format->isVisible() && filtered->isVisible() && raw->isChecked();
+        if (!optionsInDialog) { range->reject(); return; }
+        if (!directory.isEmpty()) range->grab().save(QDir(directory).filePath("file-export-zh_CN.png"));
+        if (filtered->isEnabled()) {
+            auto* hint = range->findChild<QLabel*>("eegExportDataHint");
+            filtered->click();
+            if (!hint || !hint->text().startsWith(i18n.text("app.export.processed_hint"))) {
+                optionsInDialog = false; range->reject(); return;
+            }
+            raw->click();
+        }
+        format->setCurrentIndex(2);
+        QTimer::singleShot(0, &window, [&] {
+            auto* file = qobject_cast<QFileDialog*>(QApplication::activeModalWidget());
+            if (!file) return;
+            selectedFormatApplied = file->defaultSuffix() == "csv" && file->nameFilters() == QStringList{"CSV (*.csv)"};
+            file->reject();
+        });
+        range->accept();
+    });
+    exportAction->trigger();
+    if (!optionsInDialog || !selectedFormatApplied || settings->isVisible() || format->currentText() != "CSV")
+        return fail("export_save_format");
+
     auto* end = dialog.findChild<QDoubleSpinBox*>("eegExportEnd");
     auto* save = dialog.findChild<QPushButton*>("eegExportContinue");
-    exportMode->setCurrentIndex(1);
-    if (!dialog.processed() || mode->currentIndex() != 0) return fail("independent_export_mode");
     end->setValue(0.5);
     if (save->isEnabled()) return fail("invalid_range");
     end->setValue(4);
     if (!save->isEnabled()) return fail("valid_range");
-    const QString directory = qEnvironmentVariable("BF_LAYOUT_SCREENSHOT_DIR");
     if (!directory.isEmpty()) {
-        QDir().mkpath(directory);
-        window.findChild<QTabWidget*>("eegParameterTabs")->setCurrentIndex(1);
-        window.findChild<bf::CollapsiblePanel*>("signalAdvancedProcessing")->setExpanded(true);
-        settle();
-        window.findChild<QScrollArea*>("eegProcessingScroll")->ensureWidgetVisible(
-            window.findChild<QLabel*>("signalFilteringHint"));
         for (bool dark : {false, true}) {
             for (auto* action : window.findChildren<QAction*>())
                 if (action->text() == i18n.text(dark ? "app.theme.dark" : "app.theme.light")) action->trigger();
@@ -158,13 +266,28 @@ inline int smokeWaveformDataModes(int argc, char** argv, const bf::VersionInfo& 
     key(Qt::Key_Right);
     if (waveform->timeRange().first <= zoomed.first) return fail("file_keyboard_pan");
     auto* marking = window.findChild<QAction*>("eegMarkerMode");
-    if (!marking || waveform->cursor().shape() != Qt::OpenHandCursor) return fail("file_pan_cursor");
-    marking->setChecked(true);
+    auto* markerPage = window.findChild<QWidget*>("eegMarkerPanel");
+    auto* analysisTabs = window.findChild<QTabWidget*>("eegAnalysisTabs");
+    auto* waveformToolbar = window.findChild<QWidget*>("eegSignalToolbar");
+    if (!marking || !markerPage || !analysisTabs || !waveformToolbar || waveform->cursor().shape() != Qt::OpenHandCursor)
+        return fail("file_pan_cursor");
+    for (auto* button : waveformToolbar->findChildren<QToolButton*>())
+        if (button->defaultAction() == marking) return fail("waveform_marker_mode_duplicate");
+    analysisTabs->setCurrentWidget(markerPage);
+    settle();
+    QToolButton* markButton = nullptr;
+    for (auto* button : markerPage->findChildren<QToolButton*>())
+        if (button->defaultAction() == marking) markButton = button;
+    if (!markButton || !markButton->isVisible() || markButton->text() != i18n.text("app.marker.mode"))
+        return fail("marker_mode_button");
+    if (!directory.isEmpty()) window.grab().save(QDir(directory).filePath("event-marker-mode-zh_CN.png"));
+    markButton->click();
     const auto markerRange = waveform->timeRange();
     key(Qt::Key_Right);
     if (waveform->timeRange() != markerRange || waveform->cursor().shape() != Qt::CrossCursor)
         return fail("file_marker_mode_disables_pan");
-    marking->setChecked(false);
+    markButton->click();
+    analysisTabs->setCurrentIndex(0);
     key(Qt::Key_0);
     if (seconds->value() != 10 || waveform->amplitudeZoom() != 1 || waveform->autoScaleEnabled())
         return fail("file_reset_preserves_scale_mode");

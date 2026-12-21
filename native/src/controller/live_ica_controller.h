@@ -10,6 +10,7 @@ class LiveIcaController final : public QObject {
 public:
     explicit LiveIcaController(AcquisitionController*, QObject* parent = nullptr);
     bool isActive() const { return active_; }
+    void setEntitlementCheck(std::function<bool()> check) { entitlementCheck_ = std::move(check); }
     void start(std::shared_ptr<const SeparationOutput>, const std::vector<int>& labels);
     void stop();
     void setLabels(const std::vector<int>&);
@@ -19,6 +20,7 @@ signals:
     void failed(const bf::AppError& error);
 private:
     void request();
+    std::function<bool()> entitlementCheck_;
     AcquisitionController* acquisition_;
     QTimer timer_;
     bool active_ = false, busy_ = false;

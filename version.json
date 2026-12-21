@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "product_name": "BoundFree EEG",
+  "product_name": "BoundFree-EEG/ECoG",
   "version": "0.2.2-beta.1",
   "release_channel": "beta",
   "ipc_protocol_version": 1
