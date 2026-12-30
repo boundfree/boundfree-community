@@ -57,6 +57,8 @@ def _candidate_apps() -> list[Path]:
 
 
 def _resolve_app() -> Path:
+    if override := os.environ.get("BF_TEST_NATIVE_APP"):
+        return Path(override)
     existing = [path for path in _candidate_apps() if path.exists()]
     if not existing:
         listed = "\n".join(f"- {path}" for path in _candidate_apps())
@@ -91,6 +93,7 @@ def _run(args, check: bool = False) -> subprocess.CompletedProcess:
         stdout=subprocess.PIPE,
         stderr=subprocess.PIPE,
         check=check,
+        timeout=90,
     )
 
 
@@ -110,6 +113,12 @@ def _flag_is_unsupported(result: subprocess.CompletedProcess, flag: str) -> bool
         and "unknown option" in combined
         and flag_name in combined
     )
+
+
+def test_video_panel_can_be_dragged_and_docked(app: Path):
+    result = _run([str(app), "--smoke-ui-video-dock"])
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert "smoke-ui-video-dock-ok drag=true buttons=true visibility=true" in result.stdout
 
 
 # 生成样本 MP4 必需的两个编码器名 (``ffmpeg -encoders`` 的第二列)。
@@ -432,6 +441,9 @@ def test_smoke_m6_video_real_media_contracts(app: Path, tmp_path: Path):
     assert "smoke-m6-video-failed" not in result.stderr, (
         f"unexpected failure marker in stderr:\n{result.stderr}"
     )
+    dock = _run([str(app), "--smoke-ui-video-dock", str(mp4_path)])
+    assert dock.returncode == 0, dock.stdout + dock.stderr
+    assert "media=1" in dock.stdout
 
 
 def test_smoke_m6_main_window_eeg_plus_video_joint_open(app: Path, tmp_path: Path):

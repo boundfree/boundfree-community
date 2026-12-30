@@ -66,10 +66,9 @@ qt_add_lrelease(
 # ---------------------------------------------------------------------------
 option(BF_REQUIRE_LICENSE "Require an embedded release public key for license verification" OFF)
 set(BF_LICENSE_PUBLIC_KEY_FILE "" CACHE FILEPATH "Path to RSA-2048 public key PEM (SubjectPublicKeyInfo)")
+set(BF_PRO_LICENSE_PUBLIC_KEY_FILE "" CACHE FILEPATH "Optional separate Pro verification public key PEM")
 
 set(BF_DSP_SOURCES
-    src/dsp/ica_core.cpp
-    src/dsp/eeg_separation.cpp
     src/dsp/biquad.cpp
     src/dsp/filter_design.cpp
     src/dsp/npy_io.cpp
@@ -133,8 +132,6 @@ set(BF_CORE_SOURCES
     src/render/minmax_decimator.h
     src/render/signal_processor.cpp
     src/render/signal_processor.h
-    src/controller/live_ica_projection.cpp
-    src/controller/live_ica_projection.h
     src/render/waveform_slice.cpp
     src/render/waveform_slice.h
     src/ui/waveform_widget.cpp
@@ -151,8 +148,6 @@ target_compile_definitions(bf_core PUBLIC BF_REPO_ROOT="${CMAKE_CURRENT_SOURCE_D
 target_link_libraries(bf_core PUBLIC FluentQt::FluentQt Qt6::Core Qt6::Widgets Qt6::Multimedia Qt6::Network bf_dsp)
 add_executable(signal_window_test src/render/signal_window_test.cpp)
 target_link_libraries(signal_window_test PRIVATE bf_core)
-add_executable(live_ica_projection_test src/controller/live_ica_projection_test.cpp)
-target_link_libraries(live_ica_projection_test PRIVATE bf_core)
 if(NOT WIN32)
     target_link_libraries(bf_core PUBLIC OpenSSL::Crypto)
 endif()
@@ -173,24 +168,36 @@ add_executable(bf_app
     src/app/smoke/smoke_entries.h
     src/controller/analysis_service.cpp
     src/controller/analysis_service.h
-    src/controller/eeg_separation_controller.cpp
-    src/controller/eeg_separation_controller.h
-    src/ui/eeg_separation_workspace.cpp
-    src/ui/eeg_separation_workspace.h
     src/ui/eeg_processing_panel.cpp
     src/ui/eeg_processing_panel.h
+    src/ui/floating_parameter_panel.cpp
     src/ui/eeg_playback_panel.cpp
     src/ui/eeg_playback_panel.h
     src/ui/main_window.cpp
     src/ui/main_window.h
+    src/ui/help_center.cpp
+    src/ui/help_center.h
+    src/ui/ica_workspace_launcher.cpp
+    src/ui/eeg_separation_workspace.cpp
+    src/controller/eeg_separation_controller.cpp
+    src/controller/eeg_separation_controller.h
+    src/controller/live_ica_controller.cpp
+    src/controller/live_ica_controller.h
+    src/controller/live_ica_projection.cpp
+    src/ui/video_dock.cpp
+    src/ui/video_dock.h
     src/ui/record_metadata_dialog.cpp
     src/ui/record_metadata_dialog.h
     src/ui/export_segment_dialog.cpp
     src/ui/export_segment_dialog.h
+    src/ui/export_settings_widget.cpp
+    src/ui/export_settings_widget.h
     src/ui/activation_dialog.cpp
     src/ui/activation_dialog.h
     src/ui/analysis_widgets.cpp
     src/ui/analysis_widgets.h
+    src/ui/resource_usage_widget.cpp
+    src/ui/resource_usage_widget.h
     src/ui/analysis_panel.cpp
     src/ui/analysis_panel.h
 )
@@ -204,6 +211,8 @@ target_include_directories(bf_app PRIVATE src)
 target_link_libraries(bf_app PRIVATE bf_core bf_device_ui Qt6::Network)
 target_sources(bf_app PRIVATE ${BF_BRANDING_QRC})
 if(WIN32)
+    set_source_files_properties("${BF_WINDOWS_APP_ICON_RC}" PROPERTIES OBJECT_DEPENDS
+        "${CMAKE_CURRENT_SOURCE_DIR}/assets/branding/BoundFree_app_icon.ico")
     target_sources(bf_app PRIVATE ${BF_WINDOWS_APP_ICON_RC})
 endif()
 add_dependencies(bf_app bf_i18n_qm)
@@ -248,6 +257,22 @@ endif()
 # MUST be applied to bf_core (not only bf_app). Otherwise the static library
 # is compiled with an empty embeddedPublicKey() and runtime reports
 # reason=not_configured even though bf_app has BF_REQUIRE_LICENSE=1.
+if(BF_PRO_LICENSE_PUBLIC_KEY_FILE)
+    set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${BF_PRO_LICENSE_PUBLIC_KEY_FILE}")
+    file(READ "${BF_PRO_LICENSE_PUBLIC_KEY_FILE}" _bf_pro_license_pem)
+    string(STRIP "${_bf_pro_license_pem}" _bf_pro_license_pem)
+    if(NOT _bf_pro_license_pem MATCHES "^-----BEGIN PUBLIC KEY-----[\n\r]+[A-Za-z0-9+/=\n\r]+-----END PUBLIC KEY-----$")
+        message(FATAL_ERROR "BF_PRO_LICENSE_PUBLIC_KEY_FILE must contain only a SubjectPublicKeyInfo public key.")
+    endif()
+    file(CONFIGURE OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/bf_pro_license_public_key_embed.h" CONTENT
+"#pragma once
+namespace bf { namespace license_detail {
+inline constexpr char kProPublicKeyPem[] = R\"BFPEM(${_bf_pro_license_pem})BFPEM\";
+}}
+" @ONLY)
+    set_property(SOURCE src/license/license_manager.cpp APPEND PROPERTY COMPILE_DEFINITIONS BF_PRO_LICENSE_PUBLIC_KEY_HEADER)
+    set_property(SOURCE src/license/license_manager.cpp APPEND PROPERTY INCLUDE_DIRECTORIES "${CMAKE_CURRENT_BINARY_DIR}")
+endif()
 if(BF_REQUIRE_LICENSE)
     if(NOT BF_LICENSE_PUBLIC_KEY_FILE OR NOT EXISTS "${BF_LICENSE_PUBLIC_KEY_FILE}")
         message(FATAL_ERROR
@@ -280,16 +305,26 @@ add_executable(m3_dsp_test src/dsp/m3_dsp_test.cpp)
 target_include_directories(m3_dsp_test PRIVATE src)
 target_link_libraries(m3_dsp_test PRIVATE bf_dsp)
 
+# Share the open ICA implementation with the desktop app and standalone regressions.
+add_library(bf_ica_dsp STATIC src/dsp/ica_core.cpp src/dsp/eeg_separation.cpp)
+target_link_libraries(bf_ica_dsp PUBLIC bf_dsp)
+target_link_libraries(bf_app PRIVATE bf_ica_dsp)
+
+add_executable(live_ica_projection_test
+    src/controller/live_ica_projection_test.cpp
+    src/controller/live_ica_projection.cpp)
+target_link_libraries(live_ica_projection_test PRIVATE bf_core bf_ica_dsp)
+
 add_executable(ica_core_test src/dsp/ica_core_test.cpp)
-target_link_libraries(ica_core_test PRIVATE bf_dsp)
+target_link_libraries(ica_core_test PRIVATE bf_ica_dsp)
 add_executable(eeg_separation_test src/dsp/eeg_separation_test.cpp)
-target_link_libraries(eeg_separation_test PRIVATE bf_dsp)
+target_link_libraries(eeg_separation_test PRIVATE bf_ica_dsp)
 
 add_executable(eeg_separation_controller_test
     src/controller/eeg_separation_controller_test.cpp
     src/controller/eeg_separation_controller.cpp
     src/controller/eeg_separation_controller.h)
-target_link_libraries(eeg_separation_controller_test PRIVATE bf_core)
+target_link_libraries(eeg_separation_controller_test PRIVATE bf_core bf_ica_dsp)
 add_executable(eeg_separation_workspace_test
     src/ui/eeg_separation_workspace_test.cpp
     src/ui/export_segment_dialog.cpp
@@ -298,7 +333,7 @@ add_executable(eeg_separation_workspace_test
     src/ui/eeg_separation_workspace.h
     src/controller/eeg_separation_controller.cpp
     src/controller/eeg_separation_controller.h)
-target_link_libraries(eeg_separation_workspace_test PRIVATE bf_core)
+target_link_libraries(eeg_separation_workspace_test PRIVATE bf_core bf_ica_dsp)
 add_dependencies(eeg_separation_workspace_test bf_i18n_qm)
 
 add_executable(m4_spectral_test src/dsp/m4_spectral_test.cpp)
@@ -359,6 +394,7 @@ add_dependencies(activation_dialog_test bf_i18n_qm)
 # ---------------------------------------------------------------------------
 
 install(TARGETS bf_app RUNTIME DESTINATION .)
+install(DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/../samples/offline-eeg" DESTINATION samples)
 
 # version.json at stage root (runtime resolves it from BF_RESOURCE_ROOT or
 # the app directory). error_codes.json goes under contracts/ to match the
@@ -371,8 +407,6 @@ install(FILES
     ${CMAKE_CURRENT_SOURCE_DIR}/../contracts/error_codes.json
     DESTINATION contracts
 )
-install(DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}/../samples/offline-eeg
-    DESTINATION samples)
 
 # i18n .qm：发布产物只安装已验收的 stable locale；pseudo 仅留在构建目录供测试。
 # 运行时从 BF_RESOURCE_ROOT/应用目录/repo root 下的 i18n/bf_app_<locale>.qm 加载。

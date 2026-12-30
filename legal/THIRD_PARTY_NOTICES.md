@@ -17,6 +17,7 @@ This does not change the licenses of the third-party components below.
 | ----------- | ---------------- | ----------------------- |
 | Qt6         | 6.8.x            | LGPL v3 (+ GPL/commercial alternative) |
 | pocketfft   | hdronly          | BSD-3-Clause            |
+| Sriracha    | 1.002g           | SIL Open Font License 1.1 |
 | Microsoft Visual C++ Redistributable (x64) | Visual Studio toolchain version | Microsoft Visual Studio redistribution terms |
 
 The native host links Qt6 under the GNU LGPL v3. License references and the

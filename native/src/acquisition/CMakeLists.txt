@@ -53,8 +53,6 @@ target_link_libraries(bf_acquisition_format PUBLIC bf_signal bf_protocol)
 bf_acquisition_test(acquisition_format_test control/acquisition_format_test.cpp bf_acquisition_format)
 
 add_library(bf_device_ui STATIC
-    ../controller/live_ica_controller.cpp
-    ../controller/live_ica_controller.h
     control/acquisition_diagnostic_log.cpp
     control/acquisition_diagnostic_log.h
     control/acquisition_controller.cpp

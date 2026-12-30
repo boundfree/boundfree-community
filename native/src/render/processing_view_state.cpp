@@ -4,6 +4,7 @@
 #include "dsp/reference.h"
 
 #include <QStringList>
+#include <algorithm>
 
 namespace bf {
 
@@ -13,7 +14,25 @@ dsp::ProcessingConfig ProcessingViewState::toConfig(double fs, int nChannels) co
     cfg.nChannels = nChannels;
     cfg.referenceMode = referenceMode;
 
-    if (notchEnabled) {
+    const int outputs = referenceMode == dsp::ReferenceMode::Bipolar && nChannels >= 2 ? nChannels - 1 : nChannels;
+    cfg.bandpass.resize(static_cast<std::size_t>(nChannels));
+    if (applyGlobalFiltersToAllChannels) {
+        const auto& band = allChannelBandpass;
+        std::fill_n(cfg.bandpass.begin(), outputs, dsp::ChannelBandpassSetting{band.enabled,
+            band.highpassEnabled ? band.low : 0.0, band.lowpassEnabled ? band.high : 0.0});
+        if (allChannelNotch.enabled && outputs > 0) {
+            cfg.notchFreqs = dsp::expandNotchFrequencies({allChannelNotch.fundamental}, fs, true,
+                                                        allChannelNotch.maxMultiple);
+        }
+        return cfg;
+    }
+    if (filterSelectedOnly) {
+        cfg.notchChannels.emplace();
+        for (int channel = 0; channel < outputs; ++channel)
+            if (filtersChannel(channel)) cfg.notchChannels->push_back(channel);
+    }
+
+    if (notchEnabled && outputs > 0 && (!cfg.notchChannels || !cfg.notchChannels->empty())) {
         std::vector<double> fundamentals;
         for (const NotchBandUi& band : notchBands) {
             if (band.enabled && band.frequency > 0.0) {
@@ -24,14 +43,24 @@ dsp::ProcessingConfig ProcessingViewState::toConfig(double fs, int nChannels) co
             fundamentals, fs, notchHarmonics, notchHarmonicMultiple);
     }
 
-    cfg.bandpass.resize(static_cast<std::size_t>(nChannels));
-    for (int ch = 0; ch < nChannels; ++ch) {
+    if (!perChannelNotch.empty()) {
+        cfg.perChannelNotch.resize(outputs);
+        for (const auto& [channel, setting] : perChannelNotch) {
+            if (channel < 0 || channel >= outputs) continue;
+            cfg.perChannelNotch[channel] = setting.enabled
+                ? dsp::expandNotchFrequencies({setting.fundamental}, fs, true, setting.maxMultiple)
+                : std::vector<double>{};
+        }
+    }
+
+    for (int ch = 0; ch < outputs; ++ch) {
+        if (!filtersChannel(ch)) continue;
         const auto it = perChannelBandpass.find(ch);
         if (it != perChannelBandpass.end()) {
             cfg.bandpass[static_cast<std::size_t>(ch)] = dsp::ChannelBandpassSetting{
                 it->second.enabled,
-                it->second.low,
-                it->second.high,
+                it->second.highpassEnabled ? it->second.low : 0.0,
+                it->second.lowpassEnabled ? it->second.high : 0.0,
             };
         } else {
             cfg.bandpass[static_cast<std::size_t>(ch)] = dsp::ChannelBandpassSetting{
@@ -44,7 +73,20 @@ dsp::ProcessingConfig ProcessingViewState::toConfig(double fs, int nChannels) co
     return cfg;
 }
 
+bool ProcessingViewState::filtersChannel(int channel) const {
+    return !filterSelectedOnly || std::find(filterChannels.begin(), filterChannels.end(), channel) != filterChannels.end();
+}
+
 QString ProcessingViewState::summary() const {
+    if (applyGlobalFiltersToAllChannels) {
+        const auto& band = allChannelBandpass;
+        return QString("ref=%1 scope=all hp=%2 lp=%3 notch=%4 harm=%5")
+            .arg(QString::fromUtf8(dsp::referenceModeToString(referenceMode)),
+                 band.enabled && band.highpassEnabled ? QString::number(band.low) : QStringLiteral("off"),
+                 band.enabled && band.lowpassEnabled ? QString::number(band.high) : QStringLiteral("off"),
+                 allChannelNotch.enabled ? QString::number(allChannelNotch.fundamental) : QStringLiteral("off"),
+                 allChannelNotch.enabled ? QString::number(allChannelNotch.maxMultiple) : QStringLiteral("off"));
+    }
     QStringList notchParts;
     if (notchEnabled) {
         for (const NotchBandUi& band : notchBands) {

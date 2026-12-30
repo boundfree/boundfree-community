@@ -67,6 +67,7 @@ public:
     enum class State { Empty, Inspecting, Ready, Running, Review, Exporting };
     EegSeparationController(QString repoRoot, VersionInfo version, QObject* parent = nullptr);
     ~EegSeparationController() override;
+    void setEntitlementCheck(std::function<bool()> check) { entitlementCheck_ = std::move(check); }
     State state() const { return state_; }
     bool isBusy() const;
     const SeparationSource& source() const { return source_; }
@@ -103,6 +104,8 @@ signals:
     void exported(const QString& path);
     void unitRequired(const QString& path);
 private:
+    bool authorize();
+    std::function<bool()> entitlementCheck_;
     void setState(State state);
     void invalidate();
     void stopWorker();

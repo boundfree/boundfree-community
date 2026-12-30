@@ -30,6 +30,35 @@
       <source>app.menu.theme</source>
       <translation>Theme</translation>
     </message>
+    <message><source>app.menu.tools</source><translation>Tools</translation></message>
+    <message><source>app.sleep.title</source><translation>Sleep analysis</translation></message>
+    <message><source>app.pro.locked_feature</source><translation>{feature} (Pro unlock)</translation></message>
+    <message><source>app.menu.help</source><translation>Help</translation></message>
+    <message><source>app.help.guide</source><translation>Feature guide</translation></message>
+    <message><source>app.help.about</source><translation>About and support</translation></message>
+    <message><source>app.help.close</source><translation>Close</translation></message>
+    <message><source>app.help.version</source><translation>Version {version}</translation></message>
+    <message><source>app.help.description</source><translation>BoundFree-EEG/ECoG is a research application for acquiring and analyzing scalp electroencephalography (EEG) and electrocorticography (ECoG). It supports live viewing, file playback, signal processing, event markers, and synchronized video.</translation></message>
+    <message><source>app.help.support</source><translation>Contact and support</translation></message>
+    <message><source>app.help.email</source><translation>Technical support and licensing</translation></message>
+    <message><source>app.help.feedback</source><translation>Report an issue on GitHub</translation></message>
+    <message><source>app.help.feedback_hint</source><translation>Include the software version and steps to reproduce the issue. Keep raw recordings, participant information, and license keys out of public reports.</translation></message>
+    <message><source>app.help.topic.files</source><translation>Files and playback</translation></message>
+    <message><source>app.help.body.files</source><translation>Use File to open an EEG data file or a device recording folder. For recordings with multiple streams, select the stream you want to view.&#10;Use the controls below the waveform to play, adjust playback speed, or seek. While paused, drag the waveform to browse earlier or later sections.</translation></message>
+    <message><source>app.help.topic.waveform</source><translation>Waveform viewer</translation></message>
+    <message><source>app.help.body.waveform</source><translation>Adjust the time window and amplitude above the waveform. Enable automatic amplitude scaling to fit the display to the signal.&#10;In the viewer, Ctrl + scroll zooms in time, Shift + scroll changes the displayed amplitude, and scrolling alone moves through channels. Display changes leave the original data intact.</translation></message>
+    <message><source>app.help.topic.channels</source><translation>Channels and filters</translation></message>
+    <message><source>app.help.body.channels</source><translation>In Channels, select the channels to show. Each row has independent low-pass, high-pass, and notch settings and switches. The notch supports harmonics up to 50 times the fundamental, with only frequencies below Nyquist applied.&#10;Use Tools → Waveform preview settings to select raw or processed display data, a reference, and a processing mode. Filter preview is available in the base edition.</translation></message>
+    <message><source>app.help.topic.analysis</source><translation>Spectral analysis</translation></message>
+    <message><source>app.help.body.analysis</source><translation>The Analysis panel uses the current waveform window and preview data. Power spectral density shows how power is distributed across frequencies. You can also switch to the FFT amplitude spectrum. The STFT spectrogram shows how frequency content changes over time.&#10;Coherence compares two channels across frequencies. Select channels and adjust the displayed frequency range in the relevant tab.&#10;With the ICA entitlement, select Tools → ICA component separation to analyze a file, a raw waveform segment, or device data in a separate window.</translation></message>
+    <message><source>app.help.body.markers</source><translation>In Analysis → Event markers, turn on Marker mode, then click the waveform and enter a label. This tab also lets you view timestamps, edit labels, delete markers, and export markers as CSV.&#10;Markers within an exported EEG segment are saved along with the segment.</translation></message>
+    <message><source>app.help.topic.device</source><translation>Devices and recording</translation></message>
+    <message><source>app.help.body.device</source><translation>Open the connection window from Device. Choose the simulator or the connection type for your hardware, then connect to view live waveforms.&#10;Use the recording controls to choose a save location and start recording. Freezing the live display leaves acquisition and raw recording running. After stopping and saving, open the recording folder from File to replay it.</translation></message>
+    <message><source>app.help.topic.export</source><translation>Data export and Pro</translation></message>
+    <message><source>app.help.body.export</source><translation>Under File → Export segment, choose the time range, output format (EDF, HDF5, or CSV), and data type, then choose where to save the file. Raw data is the default.&#10;Filtered data export is a Pro feature. The option is disabled until you activate a separate Pro license under Help → Activate Pro. Preview, analysis, and raw data export remain available.</translation></message>
+    <message><source>app.help.body.video</source><translation>Open a synchronized video from File. Offset is the signal time of the first video frame, in seconds. Enter +2 if the video started 2 seconds after the recording, or −2 if it started 2 seconds earlier. Select Apply to align the timelines. Video position and speed follow signal playback.&#10;Drag the Video sync title bar or select Pop out to open a separate window. To dock it again, drag the title bar below the waveform or select Dock.</translation></message>
+    <message><source>app.help.topic.interface</source><translation>Interface and resources</translation></message>
+    <message><source>app.help.body.interface</source><translation>Use View to show or hide the Channels, Analysis, and Video panels. Use Language and Theme to change the interface language and switch between light and dark.&#10;The CPU and memory bars by the waveform toolbar show system-wide use. Green means up to 50%, orange means over 50% through 80%, and red means over 80%. If usage stays high, try a shorter time window or pause analysis you do not need.</translation></message>
     <message>
       <source>app.theme.light</source>
       <translation>Light</translation>
@@ -101,10 +130,6 @@
     <message>
       <source>app.browser.amplitude</source>
       <translation>Amplitude</translation>
-    </message>
-    <message>
-      <source>app.browser.first_channel</source>
-      <translation>First channel</translation>
     </message>
     <message>
       <source>app.browser.channels</source>
@@ -391,6 +416,7 @@
     </message>
     <message><source>app.playback.play</source><translation>Play</translation></message>
     <message><source>app.playback.pause</source><translation>Pause</translation></message>
+    <message><source>app.processing.move_panel</source><translation>Drag the handle to move the panel. Drag it to the lower-right dock, double-click the handle, or press Home to return it.</translation></message>
     <message><source>app.playback.speed</source><translation>Speed</translation></message>
     <message><source>app.marker.mode</source><translation>Marker mode</translation></message>
     <message><source>app.marker.mode_tooltip</source><translation>Click the waveform to add an event marker</translation></message>
@@ -403,6 +429,10 @@
     <message><source>app.marker.export</source><translation>Export CSV</translation></message>
     <message><source>app.marker.add_title</source><translation>Add marker</translation></message>
     <message><source>app.marker.add_prompt</source><translation>Time: {time} s; enter a label (optional)</translation></message>
+    <message><source>app.video.dock</source><translation>Dock</translation></message>
+    <message><source>app.video.undock</source><translation>Pop out</translation></message>
+    <message><source>app.video.hide</source><translation>Hide video panel</translation></message>
+    <message><source>app.video.drag_hint</source><translation>Drag the title bar to move the video window. Drop it below the waveform to dock.</translation></message>
     <message><source>app.video.panel</source><translation>Video sync</translation></message>
     <message><source>app.video.open</source><translation>Open video</translation></message>
     <message><source>app.video.offset</source><translation>Offset</translation></message>
@@ -427,6 +457,20 @@
     <message><source>app.record.status</source><translation>REC {elapsed}; samples {samples}; dropped {dropped}</translation></message>
     <message><source>app.record.low_disk</source><translation>Disk space below 500 MiB; REC {elapsed}; samples {samples}; dropped {dropped}</translation></message>
     <message><source>app.export.action</source><translation>Export segment</translation></message>
+    <message><source>app.export.format</source><translation>Output format</translation></message>
+    <message><source>app.export.data</source><translation>Output data</translation></message>
+    <message><source>app.export.raw</source><translation>Raw data</translation></message>
+    <message><source>app.export.filtered</source><translation>Filtered data</translation></message>
+    <message><source>app.export.format_mismatch</source><translation>Use a file extension that matches {format}.</translation></message>
+    <message><source>app.signal.preview_settings</source><translation>Waveform preview settings</translation></message>
+    <message><source>app.pro.activate</source><translation>Activate Pro</translation></message>
+    <message><source>app.pro.activated</source><translation>Pro is active.</translation></message>
+    <message><source>app.pro.unconfigured</source><translation>This build cannot activate Pro. Contact your administrator for a Pro-enabled installer.</translation></message>
+    <message><source>error.export.pro_required</source><translation>Pro feature</translation></message>
+    <message><source>error.analysis.pro_required</source><translation>Pro feature</translation></message>
+    <message><source>app.brand.wordmark</source><translation>BoundFree</translation></message>
+    <message><source>app.ica.title</source><translation>ICA component separation</translation></message>
+    <message><source>app.ica.use_browser</source><translation>Use raw waveform segment</translation></message>
     <message><source>app.export.title</source><translation>Export EEG segment</translation></message>
     <message><source>app.export.start</source><translation>Start time (s)</translation></message>
     <message><source>app.export.end</source><translation>End time (s)</translation></message>
@@ -444,11 +488,11 @@
     <message><source>error.export.unsupported_format</source><translation>Export path {path} has unsupported format {suffix}</translation></message>
     <message><source>error.export.busy</source><translation>Another export is already running</translation></message>
     <message><source>error.export.failed</source><translation>Segment export to {path} failed: {reason}</translation></message>
-    <message><source>app.license.title</source><translation>BoundFree EEG Offline License</translation></message>
+    <message><source>app.license.title</source><translation>BoundFree-EEG/ECoG Offline License</translation></message>
     <message><source>app.license.prompt</source><translation>Machine ID: {machine_id}&#10;&#10;Current status: {error}&#10;&#10;Enter the offline license key:</translation></message>
     <message><source>app.license.save_failed</source><translation>The license is valid, but the license file could not be saved.</translation></message>
     <message><source>app.license.activated</source><translation>The offline license is activated.</translation></message>
-    <message><source>app.activation.title</source><translation>Activate BoundFree EEG</translation></message>
+    <message><source>app.activation.title</source><translation>Activate BoundFree-EEG/ECoG</translation></message>
     <message><source>app.activation.revoked_on_server</source><translation>Your administrator disabled this license. Activate again to continue.</translation></message>
     <message><source>app.activation.machine_id_label</source><translation>Machine ID</translation></message>
     <message><source>app.activation.copy</source><translation>Copy</translation></message>
@@ -539,14 +583,6 @@
       <translation>Frequency limit</translation>
     </message>
     <message>
-      <source>app.analysis.input_signal</source>
-      <translation>Input signal</translation>
-    </message>
-    <message>
-      <source>app.analysis.preprocessing_hint</source>
-      <translation>Preprocessing settings are in the left sidebar.</translation>
-    </message>
-    <message>
       <source>app.processing.notch_summary</source>
       <translation>Notch {frequencies} Hz</translation>
     </message>
@@ -581,10 +617,6 @@
     <message>
       <source>app.signal.mode_hint</source>
       <translation>Switch the waveform and analysis input. Filter and reference settings are retained.</translation>
-    </message>
-    <message>
-      <source>app.signal.raw_hint</source>
-      <translation>Using raw data without re-referencing or filtering. Processing settings are retained.</translation>
     </message>
     <message>
       <source>app.export.choose_path</source>
@@ -2323,5 +2355,22 @@ When playback is paused and annotation mode is off, drag or use Left/Right to br
     <message><source>app.device.wifi_power_notice</source><translation>For 16 channels, connect the expansion board before power-up. The count is set at power-up; power off and restart after changing the board.</translation></message>
     <message><source>error.device.rt_bci_unrecognized_stream</source><translation>Cannot recognize the data stream. Check the device, or force the channel count in Advanced and retry.</translation></message>
     <message><source>error.device.channel_count_adjusted</source><translation>Detected channel count differs from the forced value. Using the detected count.</translation></message>
-  </context>
+    <message><source>app.browser.display_channels</source><translation>Waveform channel visibility</translation></message>
+    <message><source>app.processing.global_reference</source><translation>Global rereferencing</translation></message>
+    <message><source>app.processing.filter_scope</source><translation>Filter scope</translation></message>
+    <message><source>app.processing.global_filter_scope_hint</source><translation>Apply this row’s filters to every channel. Clear the checkbox to restore individual channel settings.</translation></message>
+    <message><source>app.processing.all_channels</source><translation>All channels</translation></message>
+    <message><source>app.processing.checked_channels</source><translation>Checked channels only</translation></message>
+    <message><source>app.processing.scoped_bandpass</source><translation>Bandpass filter</translation></message>
+    <message><source>app.processing.checked_scope_summary</source><translation>Filter scope: {count} checked channels</translation></message>
+    <message><source>app.processing.highpass</source><translation>High-pass</translation></message>
+  <message><source>app.processing.lowpass</source><translation>Low-pass</translation></message>
+  <message><source>app.processing.channel_notch</source><translation>Notch</translation></message>
+  <message><source>app.processing.max_multiple</source><translation>Max. multiple</translation></message>
+  <message><source>app.processing.channel_invalid</source><translation>Frequencies must be below {nyquist} Hz. When both cutoffs are enabled, high-pass must be below low-pass.</translation></message>
+  <message><source>app.processing.return_panel</source><translation>Return to dock</translation></message>
+  <message><source>app.resource.cpu</source><translation>CPU</translation></message>
+  <message><source>app.resource.memory</source><translation>Memory</translation></message>
+  <message><source>app.resource.system_usage</source><translation>System CPU and physical memory usage. Updates once per second.</translation></message>
+</context>
 </TS>

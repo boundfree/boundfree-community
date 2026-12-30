@@ -596,10 +596,6 @@ int main(int argc, char** argv) {
     if (connection() != DeviceConnectionState::Connected || wifiPaths.size() != beforeBrowsing ||
         pages->currentWidget()->objectName() != "deviceTcpPage") return fail("TCP settings preserve existing Wi-Fi connection", controller);
     overview->click();
-    auto* simulatorProfile = ui->findChild<QComboBox*>("deviceSimulatorProfile");
-    if (!simulatorProfile || !simulatorProfile->currentData().toBool()) return fail("default ICA profile", controller);
-    // Preserve the int24 recording fixture; the ICA preset has its own float32 replay test.
-    simulatorProfile->setCurrentIndex(1);
     selectSimulator->click();
     if (!waitUntil([&] { return connection() == DeviceConnectionState::Connected; })) return fail("connect", controller);
     if (!waitUntil([&] { return pages->currentWidget()->objectName() == "deviceLivePage" && acquisition() == DeviceAcquisitionState::Streaming; }))

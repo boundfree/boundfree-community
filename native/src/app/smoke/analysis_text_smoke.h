@@ -35,13 +35,18 @@ inline int smokeAnalysisText(int argc, char** argv, const bf::VersionInfo& versi
         if (!dir.isEmpty()) { QDir().mkpath(dir); window.grab().save(QDir(dir).filePath("text-failure.png")); }
         return 1;
     };
+    if (!tabs || tabs->count() != 4) return fail("analysis_tabs");
+    if (window.findChild<QLabel*>("eegAnalysisInputSummary")) return fail("input_summary_still_present");
+    const int analysisPages = tabs->indexOf(window.findChild<QWidget*>("eegMarkerPanel"));
+    if (analysisPages != 3) return fail("marker_tab");
     int checked = 0;
     int shortLocaleMinimum = 0;
     for (const QString& locale : {QString("zh_CN"), QString("en_US"), QString("ja_JP"), QString("zh_TW"), QString("pseudo")}) {
         if (!i18n.loadLocale(locale, &error)) return fail(error);
-        for (int page = 0; page < 4; ++page) {
+        for (int page = 0; page < analysisPages; ++page) {
             tabs->setCurrentIndex(page);
             auto* status = window.findChild<QLabel*>(QString("eegAnalysisStatus_%1").arg(page));
+            if (!status) return fail("missing_analysis_status");
             QElapsedTimer timeout; timeout.start();
             while (status->property("analysisState").toString() != "ready" && timeout.elapsed() < 4000) settle();
             if (status->property("analysisState").toString() != "ready") return fail("not_ready");
@@ -59,9 +64,6 @@ inline int smokeAnalysisText(int argc, char** argv, const bf::VersionInfo& versi
                 const QRect propertyBounds(properties->mapTo(analysisScroll->viewport(), QPoint()), properties->size());
                 if (propertyBounds.left() < 0 || propertyBounds.right() >= analysisScroll->viewport()->width())
                     return fail("properties_wider_than_analysis");
-                auto* inputContext = window.findChild<QLabel*>("eegAnalysisInputSummary");
-                if (!inputContext || inputContext->height() < inputContext->heightForWidth(inputContext->width()))
-                    return fail("input_context_clipped");
                 for (const char* role : {"Status", "Legend", "Summary"}) {
                     auto* label = window.findChild<QLabel*>(QString("eegAnalysis%1_%2").arg(role).arg(page));
                     if (!label->isVisible() || label->text().isEmpty()) continue;
@@ -77,7 +79,7 @@ inline int smokeAnalysisText(int argc, char** argv, const bf::VersionInfo& versi
                                 + QString(" y=%1 min=%2 hint=%3 hfw=%4 parent=%5").arg(label->mapTo(ancestor,QPoint()).y()).arg(ancestor->minimumHeight()).arg(ancestor->minimumSizeHint().height()).arg(ancestor->heightForWidth(ancestor->width())).arg(ancestor->parentWidget()->objectName()));
                     }
                 }
-                if (page == 0 || page == 3) {
+                if (page == 0) {
                     auto* summary = window.findChild<QLabel*>(QString("eegAnalysisSummary_%1").arg(page));
                     QTextDocument document;
                     document.setDocumentMargin(0);
@@ -104,7 +106,7 @@ inline int smokeAnalysisText(int argc, char** argv, const bf::VersionInfo& versi
                 if (!dir.isEmpty() && page == 0 && target.width() == 1280) {
                     QDir().mkpath(dir); window.grab().save(QDir(dir).filePath("text-" + locale + ".png"));
                 }
-                if (locale == "zh_CN" && page == 3 && target.width() == 1280)
+                if (locale == "zh_CN" && page == analysisPages - 1 && target.width() == 1280)
                     shortLocaleMinimum = window.minimumHeight();
                 ++checked;
             }

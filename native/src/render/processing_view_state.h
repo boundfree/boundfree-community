@@ -13,13 +13,20 @@ struct NotchBandUi {
     double frequency = 50.0;
 };
 
-// Mirrors dsp::ChannelBandpassSetting but lives in the UI/state layer so the
-// controller does not depend on dsp:: types for editable overrides. The fields
-// are kept identical (enabled/low/high) so toConfig() can copy them directly.
+// Keep each cutoff value when its switch is off. toConfig() projects a
+// disabled cutoff to zero for the DSP path.
 struct ChannelBandpassUi {
     bool enabled = false;
     double low = 0.5;
     double high = 40.0;
+    bool highpassEnabled = true;
+    bool lowpassEnabled = true;
+};
+
+struct ChannelNotchUi {
+    bool enabled = false;
+    double fundamental = 50.0;
+    int maxMultiple = 1;
 };
 
 struct ProcessingViewState {
@@ -41,8 +48,15 @@ struct ProcessingViewState {
     // is empty by default so behavior is identical to the previous global-only
     // path until a caller writes an override.
     std::map<int, ChannelBandpassUi> perChannelBandpass;
+    std::map<int, ChannelNotchUi> perChannelNotch;
+    bool filterSelectedOnly = false;
+    std::vector<int> filterChannels;
+    bool applyGlobalFiltersToAllChannels = false;
+    ChannelBandpassUi allChannelBandpass;
+    ChannelNotchUi allChannelNotch;
 
     dsp::ProcessingConfig toConfig(double fs, int nChannels) const;
+    bool filtersChannel(int channel) const;
     QString summary() const;
 
     // Write/remove a single per-channel bandpass override.

@@ -334,10 +334,7 @@ EegSeparationWorkspace::EegSeparationWorkspace(EegSeparationController *controll
     auto *header = new QHBoxLayout;
     title_ = wrapped(this);
     title_->setObjectName("separationTitle");
-    auto font = title_->font();
-    font.setBold(true);
-    font.setPointSize(font.pointSize() + 3);
-    title_->setFont(font);
+    title_->setFont(workbenchHeadingFont());
     header->addWidget(title_, 1);
     helpButton_ = new ActionButton(this);
     helpButton_->setObjectName("separationHelpButton");

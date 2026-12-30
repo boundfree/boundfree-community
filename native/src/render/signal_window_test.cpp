@@ -21,6 +21,45 @@ int main(int argc,char** argv){QCoreApplication app(argc,argv);try{
     SignalProcessor chunks,full;const auto a=signalWindowRange(raw,0,.4);chunks.process(a,settings,true);
     same(chunks.process(raw,settings,true),full.process(raw,settings,true));
     const auto cropped=signalWindowRange(raw,.2,2);same(chunks.process(cropped,settings,true),signalWindowRange(full.process(raw,settings,true),.2,2));
+    for (bool causal : {false, true}) {
+        SignalProcessor scoped, global;
+        auto selected = settings;
+        selected.filterSelectedOnly = true;
+        check(scoped.process(raw, selected, causal).data == raw.data, "empty filter selection must pass through");
+        selected.filterChannels = {1};
+        const auto onlySecond = scoped.process(raw, selected, causal);
+        const auto both = global.process(raw, settings, causal);
+        check(onlySecond.data[0] == raw.data[0] && onlySecond.data[1] == both.data[1], "scoped filters change unselected channels");
+        selected.filterChannels = {0};
+        const auto onlyFirst = scoped.process(raw, selected, causal);
+        check(onlyFirst.data[0] == both.data[0] && onlyFirst.data[1] == raw.data[1], "filter selection did not reconfigure processing");
+        selected.globalBandpassEnabled = false;
+        selected.filterChannels = {1};
+        scoped.process(raw, selected, causal);
+        selected.filterChannels = {0};
+        const auto switchedNotch = scoped.process(raw, selected, causal);
+        check(switchedNotch.data[0] != raw.data[0] && switchedNotch.data[1] == raw.data[1], "changing only the notch mask did not reset processing");
+    }
+    {
+        ProcessingViewState independent;
+        independent.perChannelNotch[0] = {true, 50, 50};
+        independent.perChannelNotch[1] = {true, 60, 2};
+        const auto highRate = independent.toConfig(6000, 2);
+        check(highRate.notchFrequencies(0).size() == 50 && highRate.notchFrequencies(0).back() == 2500,
+              "50th notch multiple is missing");
+        const auto lowRate = independent.toConfig(200, 2);
+        check(lowRate.notchFrequencies(0) == std::vector<double>{50} &&
+              lowRate.notchFrequencies(1) == std::vector<double>{60}, "Nyquist multiple was not excluded");
+        for (bool causal : {false, true}) {
+            SignalProcessor test;
+            const auto both = test.process(raw, independent, causal);
+            independent.perChannelNotch[1] = {false, 0, 1};
+            const auto first = test.process(raw, independent, causal);
+            check(first.data[0] == both.data[0] && first.data[1] == raw.data[1] &&
+                  both.data[1] != raw.data[1], "changing one notch reconfigured the wrong channel");
+            independent.perChannelNotch[1] = {true, 60, 2};
+        }
+    }
     raw.sourceId="new-capture";SignalProcessor fresh;same(chunks.process(raw,settings,true),fresh.process(raw,settings,true));
     auto bipolar=settings;bipolar.referenceMode=dsp::ReferenceMode::Bipolar;SignalProcessor pairs;
     const auto pair=pairs.process(raw,bipolar,true);check(pair.data.size()==1 && pair.channelIds.size()==1 && pair.channelIds.front()=="a-b" && pair.channelUnits.size()==1,"bipolar channel metadata");

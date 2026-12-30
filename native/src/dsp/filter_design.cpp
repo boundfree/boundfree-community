@@ -264,6 +264,28 @@ SosMatrix designBandpass(double low, double high, double fs, int order) {
     return zpkToSosSimple(digital);
 }
 
+SosMatrix designChannelCutoffs(double low, double high, double fs) {
+    if (low > 0.0 && high > 0.0) return designBandpass(low, high, fs);
+    if (low == 0.0 && high == 0.0) return {};
+    const bool highpass = low > 0.0;
+    const double cutoff = highpass ? low : high;
+    if (!(cutoff > 0.0 && cutoff < fs / 2.0))
+        throw std::invalid_argument("designChannelCutoffs: invalid cutoff");
+
+    constexpr int order = 4;
+    constexpr double designFs = 2.0;
+    const double warped = 2.0 * designFs * std::tan(kPi * cutoff / fs);
+    auto prototype = buttap(order);
+    if (highpass) {
+        for (auto& pole : prototype.p) pole = warped / pole;
+        prototype.z.assign(order, 0.0);
+    } else {
+        for (auto& pole : prototype.p) pole *= warped;
+        prototype.k *= std::pow(warped, order);
+    }
+    return zpkToSosSimple(bilinearZpk(prototype, designFs));
+}
+
 SosMatrix designNotch(double freq, double fs, double q) {
     if (!(fs > 0.0) || !(q > 0.0)) {
         throw std::invalid_argument("designNotch: invalid fs/q");
@@ -296,7 +318,7 @@ std::vector<double> expandNotchFrequencies(
         if (!(fundamental > 0.0) || !(fundamental < nyquist)) {
             continue;
         }
-        const int maxMultiple = includeHarmonics ? std::max(1, maxHarmonicMultiple) : 1;
+        const int maxMultiple = includeHarmonics ? std::clamp(maxHarmonicMultiple, 1, 50) : 1;
         for (int multiple = 1; multiple <= maxMultiple; ++multiple) {
             const double freq = fundamental * static_cast<double>(multiple);
             if (freq >= nyquist) {

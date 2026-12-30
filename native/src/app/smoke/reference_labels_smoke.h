@@ -3,6 +3,7 @@
 #include <QAbstractItemView>
 #include <QAbstractItemDelegate>
 #include <QStyleOptionViewItem>
+#include <QDialog>
 #include <QDir>
 #include <QAction>
 #include <QApplication>
@@ -34,8 +35,10 @@ inline int smokeReferenceLabels(int argc, char** argv, const bf::VersionInfo& ve
     window.showFileOpenResult(result);
     window.resize(900, 560); window.show();
     auto* combo = window.findChild<QComboBox*>("eegReferenceMode");
-    auto* toolbar = window.findChild<QWidget*>("eegFilterControls");
-    if (!combo || !toolbar) return 1;
+    auto* preview = window.findChild<QDialog*>("signalPreviewSettings");
+    auto* action = window.findChild<QAction*>("eegWaveformPreviewAction");
+    if (!combo || !preview || !action || !action->isEnabled() || !preview->isAncestorOf(combo)) return 1;
+    action->trigger();
     const auto settle = []() { QEventLoop loop; QTimer::singleShot(25, &loop, &QEventLoop::quit); loop.exec(); };
     const auto fail = [&](const char* reason) {
         std::cerr << "reference-labels-failed " << reason << " locale=" << i18n.locale().toStdString()
@@ -49,13 +52,14 @@ inline int smokeReferenceLabels(int argc, char** argv, const bf::VersionInfo& ve
             for (auto* action : window.findChildren<QAction*>())
                 if (action->text() == i18n.text(dark ? "app.theme.dark" : "app.theme.light")) action->trigger();
             settle();
-            // Compare outer editors/buttons, excluding the preset's embedded arrow.
-            for (QWidget* region : {toolbar, window.findChild<QWidget*>("eegAnalysisPanel")}) {
+            if (!combo->isVisible() || !combo->isEnabled()) return fail("reference_unavailable");
+            // The dialog's standalone Close button is outside the editor rows.
+            for (QWidget* region : {static_cast<QWidget*>(preview), window.findChild<QWidget*>("eegAnalysisPanel")}) {
                 if (!region) return fail("missing_control_region");
                 for (QWidget* control : region->findChildren<QWidget*>()) {
                     if (!control->isVisible()) continue;
                     if (qobject_cast<QComboBox*>(control) || qobject_cast<QAbstractSpinBox*>(control)
-                        || qobject_cast<QPushButton*>(control) || control->property("controlBarAction").toBool()) {
+                        || (region != preview && qobject_cast<QPushButton*>(control)) || control->property("controlBarAction").toBool()) {
                         if (std::abs(control->height() - combo->height()) > 1) {
                             std::cerr << "control " << control->objectName().toStdString() << " ("
                                       << control->metaObject()->className() << ") height=" << control->height()
@@ -73,17 +77,22 @@ inline int smokeReferenceLabels(int argc, char** argv, const bf::VersionInfo& ve
                 const QRect field = combo->style()->subControlRect(QStyle::CC_ComboBox, &option, QStyle::SC_ComboBoxEditField, combo);
                 if (combo->fontMetrics().horizontalAdvance(combo->currentText()) > field.width())
                     return fail("selected_text_clipped");
-                const QRect group(combo->parentWidget()->mapTo(toolbar, QPoint()), combo->parentWidget()->size());
-                if (!toolbar->rect().contains(group)) return fail("reference_group_does_not_wrap");
+                const QRect group(combo->parentWidget()->mapTo(preview, QPoint()), combo->parentWidget()->size());
+                if (!preview->rect().contains(group)) return fail("reference_group_does_not_wrap");
                 combo->showPopup(); settle();
-                auto* view = combo->view();
+                QAbstractItemView* view = nullptr;
+                for (auto* candidate : QApplication::allWidgets()) {
+                    auto* list = qobject_cast<QAbstractItemView*>(candidate);
+                    if (list && list->isVisible() && list->objectName() == "ComboBoxPopupListView"
+                        && list->model() == combo->model()) view = list;
+                }
+                if (!view) return fail("reference_popup_missing");
                 int longestText = 0;
                 for (int item = 0; item < combo->count(); ++item)
                     longestText = std::max(longestText, view->fontMetrics().horizontalAdvance(combo->itemText(item)));
-                // Fluent combo boxes draw their own popup instead of showing view().
-                QWidget* popup = view;
-                for (QWidget* candidate : QApplication::allWidgets())
-                    if (candidate->isVisible() && candidate->objectName() == "ComboBoxPopup") popup = candidate;
+                auto* popup = view->parentWidget();
+                while (popup && popup->objectName() != "ComboBoxPopup") popup = popup->parentWidget();
+                if (!popup) return fail("reference_popup_container");
                 // Compare the content area; Fluent flyouts reserve their shadow inside the widget.
                 if (popup->contentsRect().width() > std::max(combo->width(), longestText + 64) + 16) {
                     std::cerr << "popup width=" << popup->contentsRect().width() << " combo=" << combo->width()
@@ -97,14 +106,17 @@ inline int smokeReferenceLabels(int argc, char** argv, const bf::VersionInfo& ve
                     popupOption.initFrom(view);
                     if (view->itemDelegateForIndex(index)->sizeHint(popupOption, index).width() > row.width())
                         return fail("popup_delegate_text_clipped");
-                    if (view->fontMetrics().horizontalAdvance(combo->itemText(item)) > row.width())
+                    // Fluent's delegate reserves 5 px per side plus 16/8 px text padding.
+                    const int textWidth = row.width() - 2 * 5 - 16 - 8;
+                    const auto text = combo->itemText(item);
+                    if (!view->viewport()->rect().contains(row)
+                        || QFontMetricsF(view->font()).elidedText(text, Qt::ElideRight, textWidth) != text)
                         return fail("popup_text_clipped");
                 }
-                if (view->textElideMode() != Qt::ElideNone) return fail("popup_text_elided");
                 const QString screenshotDir = qEnvironmentVariable("BF_LAYOUT_SCREENSHOT_DIR");
                 if (!screenshotDir.isEmpty() && !dark && mode == 0) {
                     QDir().mkpath(screenshotDir);
-                    view->window()->grab().save(screenshotDir + "/popup-" + locale + "-" + requestedStyle + ".png");
+                    popup->grab().save(screenshotDir + "/popup-" + locale + "-" + requestedStyle + ".png");
                     window.grab().save(screenshotDir + "/controls-" + locale + "-" + requestedStyle + ".png");
                 }
                 combo->hidePopup();

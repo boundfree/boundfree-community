@@ -1,41 +1,54 @@
 #include "dsp/pipeline.h"
 
-#include <stdexcept>
+#include <map>
 
 namespace bf {
 namespace dsp {
+namespace {
+template <typename Filter>
+void filterNotchChannels(Matrix& data, const std::optional<std::vector<int>>& channels, Filter filter) {
+    if (!channels) {
+        data = filter(data);
+        return;
+    }
+    if (channels->empty()) return;
+    Matrix selected;
+    selected.reserve(channels->size());
+    for (int channel : *channels) selected.push_back(std::move(data.at(channel)));
+    selected = filter(selected);
+    for (std::size_t row = 0; row < selected.size(); ++row)
+        data.at((*channels)[row]) = std::move(selected[row]);
+}
+}
 
 void ProcessingPipeline::rebuild(const ProcessingConfig& config) {
     config_ = config;
-    notchSosList_.clear();
     notchBanks_.clear();
     bandpassStates_.clear();
 
-    for (double freq : config.notchFreqs) {
-        SosMatrix sos = designNotch(freq, config.fs);
-        notchSosList_.push_back(sos);
+    const int outputs = config.referenceMode == ReferenceMode::Bipolar && config.nChannels >= 2
+        ? config.nChannels - 1 : config.nChannels;
+    std::map<double, std::vector<int>> channelsByFrequency;
+    for (int channel = 0; channel < outputs; ++channel) {
+        for (double frequency : config.notchFrequencies(channel))
+            channelsByFrequency[frequency].push_back(channel);
     }
-
-    int nEff = config.nChannels;
-    if (config.referenceMode == ReferenceMode::Bipolar && config.nChannels >= 2) {
-        nEff = config.nChannels - 1;
-    }
-
-    for (const SosMatrix& sos : notchSosList_) {
-        NotchBank bank;
-        bank.sos = sos;
-        bank.state = makeSteadyStateSosState(sos, nEff);
-        notchBanks_.push_back(std::move(bank));
+    for (auto& [frequency, channels] : channelsByFrequency) {
+        auto sos = designNotch(frequency, config.fs);
+        auto state = makeSteadyStateSosState(sos, static_cast<int>(channels.size()));
+        std::optional<std::vector<int>> selected;
+        if (static_cast<int>(channels.size()) != outputs) selected = std::move(channels);
+        notchBanks_.push_back({std::move(sos), std::move(state), std::move(selected)});
     }
 
     for (int ch = 0; ch < static_cast<int>(config.bandpass.size()); ++ch) {
         const ChannelBandpassSetting& setting = config.bandpass[static_cast<std::size_t>(ch)];
-        if (!setting.enabled || !(setting.low < setting.high)) {
+        if (!setting.enabled || (setting.low == 0 && setting.high == 0)) {
             continue;
         }
         BandpassState state;
         state.channel = ch;
-        state.sos = designBandpass(setting.low, setting.high, config.fs);
+        state.sos = designChannelCutoffs(setting.low, setting.high, config.fs);
         // sosfilt_zi for single channel
         SosState ziMat = makeSteadyStateSosState(state.sos, 1);
         state.zi.resize(state.sos.size());
@@ -56,7 +69,8 @@ Matrix ProcessingPipeline::processRealtime(const Matrix& chunk) {
     }
     Matrix out = applyReference(chunk, config_->referenceMode);
     for (NotchBank& bank : notchBanks_) {
-        out = sosFilt(bank.sos, out, &bank.state);
+        filterNotchChannels(out, bank.channels,
+            [&](const Matrix& channels) { return sosFilt(bank.sos, channels, &bank.state); });
     }
     for (BandpassState& bp : bandpassStates_) {
         if (bp.channel < 0 || static_cast<std::size_t>(bp.channel) >= out.size()) {
@@ -83,21 +97,14 @@ Matrix ProcessingPipeline::processOffline(const Matrix& data) const {
         return cloneMatrix(data);
     }
     Matrix out = applyReference(data, config_->referenceMode);
-    if (!notchSosList_.empty()) {
-        out = offlineFilter(out, notchSosList_);
+    for (const NotchBank& bank : notchBanks_) {
+        filterNotchChannels(out, bank.channels,
+            [&](const Matrix& channels) { return sosFiltFilt(bank.sos, channels); });
     }
-    for (int ch = 0; ch < static_cast<int>(config_->bandpass.size()); ++ch) {
-        if (ch >= static_cast<int>(out.size())) {
-            break;
-        }
-        const ChannelBandpassSetting& setting = config_->bandpass[static_cast<std::size_t>(ch)];
-        if (!setting.enabled || !(setting.low < setting.high)) {
-            continue;
-        }
-        const SosMatrix sos = designBandpass(setting.low, setting.high, config_->fs);
-        Matrix one(1, out[static_cast<std::size_t>(ch)]);
-        one = sosFiltFilt(sos, one);
-        out[static_cast<std::size_t>(ch)] = one[0];
+    for (const BandpassState& band : bandpassStates_) {
+        if (band.channel >= static_cast<int>(out.size())) continue;
+        Matrix channel{std::move(out[band.channel])};
+        out[band.channel] = std::move(sosFiltFilt(band.sos, channel).front());
     }
     return out;
 }

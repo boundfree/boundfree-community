@@ -8,6 +8,13 @@ Before publishing, verify the actual bundle includes all applicable notices,
 license texts and corresponding-source information. Links alone do not replace
 required license copies.
 
+## Sriracha — SIL Open Font License 1.1
+
+The unmodified Sriracha font is embedded for Latin text in localized interfaces
+and was used to create the BoundFree wordmark artwork. The upstream font is
+available in the [Google Fonts repository](https://github.com/google/fonts/tree/main/ofl/sriracha).
+The copyright notice and full license are in [licenses/Sriracha-OFL.txt](licenses/Sriracha-OFL.txt).
+
 ## Microsoft Visual C++ Redistributable (x64)
 
 The Windows installer embeds Microsoft's official x64 Visual C++

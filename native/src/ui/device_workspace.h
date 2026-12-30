@@ -106,9 +106,6 @@ private:
     QPushButton *connect_, *apply_, *acquire_, *record_, *freeze_, *openLogs_, *resetView_, *openRecording_;
     QWidget* recordingNotice_ = nullptr;
     QComboBox *rate_, *source_, *viewWindow_, *viewChannel_;
-    QComboBox* simulatorProfile_;
-    QLabel* simulatorProfileLabel_;
-    bool pendingSimulatorIca_ = true;
     QLabel *viewWindowLabel_, *viewChannelLabel_;
     QStringList viewChannelNames_;
     int appliedViewChannel_ = -2;

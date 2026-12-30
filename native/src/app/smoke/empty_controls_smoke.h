@@ -33,8 +33,11 @@ inline int smokeEmptyControls(int argc, char** argv, const bf::VersionInfo& vers
     if (!sidebar || sidebar->isVisible() || !logo || !workspace) return fail("empty_sidebar");
     if (std::abs(logo->mapTo(&window, logo->rect().center()).x()
         - workspace->mapTo(&window, workspace->rect().center()).x()) > 3) return fail("welcome_center");
-    for (const QString& name : {QString("Channels"), QString("Markers"), QString("Analysis"), QString("Video")})
-        if (window.findChild<QAction*>("eegToggle" + name)->isEnabled()) return fail("empty_view_action");
+    const QStringList viewActionNames = {"Channels", "Analysis", "Video"};
+    for (const QString& name : viewActionNames) {
+        auto* action = window.findChild<QAction*>("eegToggle" + name);
+        if (!action || action->isEnabled()) return fail("empty_view_action");
+    }
     window.showFileOpenLoading("missing.csv");
     window.showFileOpenError(bf::makeError("reader.slice_out_of_range", {}));
     settle();
@@ -49,8 +52,10 @@ inline int smokeEmptyControls(int argc, char** argv, const bf::VersionInfo& vers
     result.waveform.data = {std::vector<float>(1000)};
     window.showFileOpenResult(result); settle();
     if (!analysisShown()) return fail("loaded_sidebar");
-    for (const QString& name : {QString("Channels"), QString("Markers"), QString("Analysis"), QString("Video")})
-        if (!window.findChild<QAction*>("eegToggle" + name)->isEnabled()) return fail("loaded_view_action");
+    for (const QString& name : viewActionNames) {
+        auto* action = window.findChild<QAction*>("eegToggle" + name);
+        if (!action || !action->isEnabled()) return fail("loaded_view_action");
+    }
     auto* waveform = window.findChild<bf::WaveformWidget*>();
     window.showFileOpenLoading("missing-next.csv");
     window.showFileOpenError(bf::makeError("reader.slice_out_of_range", {}));

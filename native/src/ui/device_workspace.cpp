@@ -80,14 +80,15 @@ DeviceWorkspace::DeviceWorkspace(AcquisitionController* controller, I18nService*
     setObjectName("deviceWorkspace");
     auto* root = new QVBoxLayout(this);
     root->setContentsMargins(0, 0, 0, 0); root->setSpacing(0);
-    auto headingFont = font(); headingFont.setBold(true); headingFont.setPointSizeF(headingFont.pointSizeF() + 1);
     auto bold = font(); bold.setBold(true);
     // The connection center owns navigation and configuration. The live view
     // shares the controller, so browsing here never stops acquisition.
     managerHeader_ = new QFrame(this); managerHeader_->setObjectName("deviceManagerHeader");
     auto* header = new QVBoxLayout(managerHeader_); header->setContentsMargins(12, 10, 12, 6); header->setSpacing(6);
     auto* headerTop = new QHBoxLayout;
-    managerTitle_ = new QLabel(managerHeader_); managerTitle_->setFont(headingFont);
+    managerTitle_ = new QLabel(managerHeader_);
+    managerTitle_->setObjectName("deviceManagerTitle");
+    managerTitle_->setFont(workbenchHeadingFont());
     managerState_ = new QLabel(managerHeader_); managerState_->setObjectName("deviceManagerState");
     headerTop->addWidget(managerTitle_); headerTop->addStretch(); headerTop->addWidget(managerState_);
     managerIntro_ = new QLabel(managerHeader_); managerIntro_->setWordWrap(true); managerIntro_->setProperty("deviceMuted", true);
@@ -148,16 +149,7 @@ DeviceWorkspace::DeviceWorkspace(AcquisitionController* controller, I18nService*
     connectionAdvancedToggle_->setCheckable(true); connectionAdvancedToggle_->setAutoRaise(true); connectionAdvancedToggle_->setFocusPolicy(Qt::StrongFocus); connectionAdvancedToggle_->setToolButtonStyle(Qt::ToolButtonTextBesideIcon); connectionAdvancedToggle_->setArrowType(Qt::RightArrow);
     connectionAdvanced_ = new QWidget(listContent); connectionAdvanced_->setObjectName("deviceConnectionAlternatives"); connectionAdvanced_->hide();
     auto* alternatives = new QHBoxLayout(connectionAdvanced_); alternatives->setContentsMargins(0,0,0,0);
-    simulatorProfileLabel_ = new QLabel(connectionAdvanced_);
-    simulatorProfile_ = new ChoiceBox(connectionAdvanced_); simulatorProfile_->setObjectName("deviceSimulatorProfile");
-    simulatorProfile_->addItem(QString(), true); simulatorProfile_->addItem(QString(), false);
-    connect(simulatorProfile_, &QComboBox::currentIndexChanged, this, [this] {
-        simulatorProfile_->setToolTip(simulatorProfile_->currentData(Qt::ToolTipRole).toString());
-        simulatorProfile_->setAccessibleDescription(simulatorProfile_->toolTip());
-    });
-    simulatorProfileLabel_->setBuddy(simulatorProfile_);
-    alternatives->addWidget(listTcp_); alternatives->addWidget(simulatorProfileLabel_);
-    alternatives->addWidget(simulatorProfile_); alternatives->addWidget(listSimulator_); alternatives->addStretch();
+    alternatives->addWidget(listTcp_); alternatives->addWidget(listSimulator_); alternatives->addStretch();
     connect(connectionAdvancedToggle_, &QToolButton::toggled, this, [this](bool open) {
         connectionAdvanced_->setVisible(open); connectionAdvancedToggle_->setArrowType(open ? Qt::DownArrow : Qt::RightArrow);
     });
@@ -387,7 +379,6 @@ DeviceWorkspace::DeviceWorkspace(AcquisitionController* controller, I18nService*
     connect(listCurrent_, &QPushButton::clicked, this, [this] { showLive(); });
     connect(listSimulator_, &QPushButton::clicked, this, [this] {
         if (switchBlocked()) return;
-        pendingSimulatorIca_ = simulatorProfile_->currentData().toBool();
         pendingAdapter_ = Adapter::Simulator;
         if (controller_->snapshot().connection == DeviceConnectionState::Connected) {
             waitingForDisconnect_ = true; controller_->disconnectDevice();
@@ -453,7 +444,7 @@ DeviceWorkspace::DeviceWorkspace(AcquisitionController* controller, I18nService*
         else if (source_->currentData().toBool()) {
             autoStartPending_ = true;
             controller_->connectTcp(host_->text(), static_cast<quint16>(port_->value()), expectedIdentity_->text());
-        } else { autoStartPending_ = true; controller_->connectSimulator(simulatorProfile_->currentData().toBool()); }
+        } else { autoStartPending_ = true; controller_->connectSimulator(); }
     });
     connect(apply_, &QPushButton::clicked, this, [this] { controller_->configureSampleRate(rate_->currentData().toInt()); });
     connect(acquire_, &QPushButton::clicked, this, [this] {
@@ -855,7 +846,7 @@ void DeviceWorkspace::handlePendingConnection() {
         } else if ((pages_->currentWidget() == listPage_ || pages_->currentWidget() == tcpPage_) && !controller_->hasActiveTasks()) {
             adapter_ = next; source_->setCurrentIndex(next == Adapter::Tcp ? 1 : 0);
             autoStartPending_ = true;
-            if (next == Adapter::Simulator) controller_->connectSimulator(pendingSimulatorIca_);
+            if (next == Adapter::Simulator) controller_->connectSimulator();
             else controller_->connectTcp(host_->text(), static_cast<quint16>(port_->value()), expectedIdentity_->text());
         }
     });
@@ -1074,14 +1065,6 @@ void DeviceWorkspace::retranslateUi() {
     listTitle_->setText(text("app.device.list_title")); listIntro_->setText(text("app.device.list_intro"));
     addHeading_->setText(text("app.device.add_device")); rtTitle_->setText(text("app.device.rt_name")); rtDescription_->setText(text("app.device.rt_description"));
     listWifi_->setText(text("app.device.select_connect")); listSimulator_->setText(text("app.device.use_simulator"));
-    simulatorProfileLabel_->setText(text("app.device.simulator_profile"));
-    simulatorProfile_->setAccessibleName(text("app.device.simulator_profile"));
-    simulatorProfile_->setItemText(0, text("app.device.simulator_ica"));
-    simulatorProfile_->setItemText(1, text("app.device.simulator_periodic"));
-    simulatorProfile_->setItemData(0, text("app.device.simulator_ica_hint"), Qt::ToolTipRole);
-    simulatorProfile_->setItemData(1, text("app.device.simulator_periodic_hint"), Qt::ToolTipRole);
-    simulatorProfile_->setToolTip(simulatorProfile_->currentData(Qt::ToolTipRole).toString());
-    simulatorProfile_->setAccessibleDescription(simulatorProfile_->toolTip());
     listTcp_->setText(text("app.device.use_tcp")); listCurrent_->setText(text("app.device.view_current"));
     recentHeading_->setText(text("app.device.recent_heading")); liveList_->setText(text("app.device.manager_title"));
     wifiBack_->setText(text("app.device.back_to_list")); wifiTitle_->setText(text("app.device.wifi_title"));
@@ -1151,7 +1134,6 @@ void DeviceWorkspace::refresh(bool forceStatus) {
     const bool blocked = switchBlocked();
     if (blocked && !wifiConnecting_ && (probeInFlight_ || probesRemaining_ > 0)) cancelProbe();
     listWifi_->setEnabled(!blocked); listSimulator_->setEnabled(!blocked); listTcp_->setEnabled(!blocked);
-    simulatorProfile_->setEnabled(!blocked && !connecting);
     managerDisconnect_->setVisible(connected); managerDisconnect_->setEnabled(connected && !blocked);
     managerDisconnect_->setToolTip(blocked ? text("app.device.stop_before_disconnect") : QString());
     managerSummary_->setText(connected ? text("app.device.manager_current", {{"device", view.deviceName}}) :

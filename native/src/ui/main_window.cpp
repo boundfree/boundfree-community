@@ -1,11 +1,20 @@
 #include "ui/fluent_controls.h"
+#include "ui/floating_parameter_panel.h"
+#include "ui/paper_icons.h"
 #include "ui/workspace_splitter.h"
 #include "ui/main_window.h"
 #include "acquisition/control/acquisition_view.h"
 #include "ui/preset_spin_box.h"
 #include "ui/analysis_panel.h"
+#include "ui/resource_usage_widget.h"
 #include "ui/record_metadata_dialog.h"
 #include "ui/export_segment_dialog.h"
+#include "ui/export_settings_widget.h"
+#include "ui/video_dock.h"
+#include "ui/help_center.h"
+#include "ui/ica_workspace_launcher.h"
+#include "ui/app_wordmark.h"
+#include "ui/workbench_typography.h"
 #include "ui/collapsible_panel.h"
 
 #include "render/processing_view_state.h"
@@ -31,7 +40,6 @@
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QKeySequence>
-#include <QScrollArea>
 #include <QSignalBlocker>
 #include <QScopedValueRollback>
 #include <QHeaderView>
@@ -39,18 +47,15 @@
 #include <QIcon>
 #include <QLineEdit>
 #include <QMessageBox>
-#include <QPixmap>
 #include <QSpinBox>
 #include <QMenuBar>
 #include <QStatusBar>
 #include <QStorageInfo>
-#include <QTemporaryDir>
 #include <QResizeEvent>
 #include <QSplitterHandle>
 #include <QPainter>
 #include <QEnterEvent>
 #include <QMouseEvent>
-#include <QUuid>
 #include <QTime>
 #include <QStyle>
 #include <QToolBar>
@@ -60,7 +65,6 @@
 #include <algorithm>
 #include <cmath>
 #include <utility>
-#include <numeric>
 
 namespace bf {
 namespace {
@@ -85,9 +89,11 @@ protected:
 MainWindow::MainWindow(const VersionInfo& version, I18nService* i18n, const QString& repoRoot, QWidget* parent)
     : QMainWindow(parent), version_(version), repoRoot_(repoRoot), i18n_(i18n) {
     QCoreApplication::setApplicationVersion(version.version);
+    applyWorkbenchTypography(i18n_->locale());
+    initializeWorkbenchTheme();
     setFont(workbenchFont());
-    fluent::initializeResources();
     setMenuBar(new fluent::menus_toolbars::FluentMenuBar(this));
+    menuBar()->setStyleSheet(QStringLiteral("QMenuBar { font-weight: bold; }"));
     setWindowIcon(QIcon(QStringLiteral(":/branding/app_icon.png")));
     centralStack_ = new QStackedWidget(this);
     centralStack_->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Ignored);
@@ -96,16 +102,15 @@ MainWindow::MainWindow(const VersionInfo& version, I18nService* i18n, const QStr
     emptyPage_->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Ignored);
     auto* emptyLayout = new QVBoxLayout(emptyPage_);
     emptyLayout->setAlignment(Qt::AlignCenter);
-    auto* logoLabel = new QLabel(emptyPage_);
-    logoLabel->setObjectName(QStringLiteral("brandLogo"));
-    logoLabel->setPixmap(QPixmap(QStringLiteral(":/branding/logo_with_text.png")).scaledToWidth(300, Qt::SmoothTransformation));
-    logoLabel->setAlignment(Qt::AlignCenter);
+    const auto wordmarkText = i18n_->text("app.brand.wordmark");
+    welcomeWordmark_ = new AppWordmark(wordmarkText, AppWordmark::Placement::Welcome, emptyPage_);
     centralLabel_ = new QLabel(emptyPage_);
     centralLabel_->setAlignment(Qt::AlignCenter);
+    centralLabel_->setFont(workbenchHeadingFont());
     openButton_ = new ActionButton(emptyPage_);
-    openButton_->setIcon(style()->standardIcon(QStyle::SP_DialogOpenButton));
+    openButton_->setProperty("devicePrimary", true);
     openButton_->setMinimumWidth(140);
-    emptyLayout->addWidget(logoLabel, 0, Qt::AlignCenter);
+    emptyLayout->addWidget(welcomeWordmark_, 0, Qt::AlignCenter);
     emptyLayout->addSpacing(12);
     emptyLayout->addWidget(centralLabel_, 0, Qt::AlignCenter);
     emptyLayout->addWidget(openButton_, 0, Qt::AlignCenter);
@@ -117,13 +122,14 @@ MainWindow::MainWindow(const VersionInfo& version, I18nService* i18n, const QStr
     // stylesheet and action geometry are deterministic.
     menuBar()->setNativeMenuBar(false);
     menuBar()->setAttribute(Qt::WA_StyledBackground, true);
+    menuBar()->setCornerWidget(new AppWordmark(wordmarkText, AppWordmark::Placement::MenuBar, menuBar()),
+                               Qt::TopRightCorner);
 
     buildBrowserControls();
     buildProcessingControls();
     buildAnalysisDock();
     buildPlaybackControls();
-    buildMarkerDock();
-    buildVideoDock();
+    buildMarkerPage();
     buildRecordControls();
     buildFixedWorkspace();
     connect(waveformWidget_, &WaveformWidget::timeZoomRequested, this, [this](int steps, double anchor) {
@@ -150,10 +156,20 @@ MainWindow::MainWindow(const VersionInfo& version, I18nService* i18n, const QStr
     buildFileMenu();
     buildViewMenu();
     buildDeviceMenu();
+    buildToolsMenu();
     buildLanguageMenu();
     buildThemeMenu();
+    auto* helpMenu = HelpCenter::installMenu(this, i18n_, version_);
+    helpMenu->addSeparator();
+    auto* proActivation = helpMenu->addAction(i18n_->text("app.pro.activate"));
+    proActivation->setObjectName("proActivationAction");
+    connect(proActivation, &QAction::triggered, exportSettings_, [this] { exportSettings_->activatePro(this); });
+    connect(i18n_, &I18nService::languageChanged, proActivation, [this, proActivation] {
+        proActivation->setText(i18n_->text("app.pro.activate"));
+    });
     // 订阅 I18nService 语言切换信号，统一刷新常驻 UI；避免在各回调里手工 retranslate。
     connect(i18n_, &I18nService::languageChanged, this, [this]() {
+        applyWorkbenchTypography(i18n_->locale());
         retranslateUi();
     });
     recordUiTimer_.setInterval(500);
@@ -198,7 +214,7 @@ MainWindow::MainWindow(const VersionInfo& version, I18nService* i18n, const QStr
             statusBar()->clearMessage();
         recordingStatusLabel_->setVisible(visible && statusBar()->currentMessage().isEmpty());
     };
-    deviceWorkspace_->setLiveViewActive(deviceWaveformActive_ && workspaceStack_->currentIndex() == 0);
+    deviceWorkspace_->setLiveViewActive(deviceWaveformActive_);
 
     connect(deviceStatusButton_, &QPushButton::clicked, this, &MainWindow::showDeviceWaveform);
     connect(acquisitionController_, &AcquisitionController::stateChanged, this, &MainWindow::refreshDeviceStatus);
@@ -236,22 +252,12 @@ MainWindow::MainWindow(const VersionInfo& version, I18nService* i18n, const QStr
 void MainWindow::refreshDeviceStatus() {
     if (!deviceStatusButton_ || !acquisitionController_) return;
     const auto view = acquisitionController_->snapshot();
-    if (separationWorkspace_) separationWorkspace_->setDeviceInput(view.deviceName, acquisitionController_->signalStreams(),
-        view.connection == DeviceConnectionState::Connected && view.samples > 0);
-    if (liveIcaController_) {
-        const auto model = separationController_->output();
-        const bool compatible = model && view.connection == DeviceConnectionState::Connected &&
-            view.acquisition == DeviceAcquisitionState::Streaming &&
-            liveIcaModelCompatible(*model, acquisitionController_->signalSourceId());
-        separationWorkspace_->setLiveAvailable(compatible);
-        if (liveIcaController_->isActive() && !compatible) liveIcaController_->stop();
-    }
     const bool warning = view.recording.state == CaptureRecordState::Failed || view.acquisition == DeviceAcquisitionState::Faulted;
     if (deviceLiveControls_) deviceLiveControls_->setVisible(deviceWaveformActive_ ||
         view.connection == DeviceConnectionState::Connected || acquisitionController_->hasActiveTasks() || warning ||
         view.recording.state == CaptureRecordState::Saved || view.recording.state == CaptureRecordState::Partial);
     deviceStatusButton_->setVisible((view.connection == DeviceConnectionState::Connected || acquisitionController_->hasActiveTasks() || warning) &&
-        (!deviceWaveformActive_ || workspaceStack_->currentIndex() != 0));
+        !deviceWaveformActive_);
     deviceStatusButton_->setText(i18n_->text(warning ? "app.device.global_warning" :
         view.recording.state == CaptureRecordState::Recording ? "app.device.global_recording" :
         view.recording.state == CaptureRecordState::Finalizing ? "app.device.global_saving" : "app.device.global_active"));
@@ -277,7 +283,6 @@ void MainWindow::showDeviceWaveform() {
         // file instead of keeping a second view/cache to restore later.
         cancelScrubPreview();
         if (closeFileHandler_) closeFileHandler_();
-        if (hasCurrentFile_) resetSeparationForBrowserSource();
         if (recordController_ && recordController_->isActive()) recordController_->stop();
         currentFile_ = {}; rawWaveform_ = {}; hasCurrentFile_ = false;
         waveformWidget_->setSlice({}); waveformWidget_->clearTimeRange();
@@ -287,36 +292,45 @@ void MainWindow::showDeviceWaveform() {
         playback_ = PlaybackState{};
         videoPanel_->clear();
         markerStore_.replaceFromEvents({});
-        processingState_.clearAllChannelBandpass();
+        processingState_.clearAllChannelBandpass(); processingState_.perChannelNotch.clear();
         viewState_ = WaveformViewState{};
         const QSignalBlocker block(processingModeCombo_);processingModeCombo_->setCurrentIndex(1);
         viewState_=WaveformViewState{};viewState_.setWindowSeconds(2);
     }
     playback_.pause();playbackTimer_.stop();cancelScrubPreview();analysisPanel_->invalidate();syncVideoToPlayback();
     deviceWaveformActive_=true;setProperty("deviceWaveformActive",true);
-    parameterTabs_->show();if(!compactSignalLayout_)findChild<QSplitter*>("eegAnalysisSplitter")->show();analysisDock_->show();
-    videoDock_->hide();playbackBar_->hide();browserToolbar_->show();waveformTitle_->show();deviceLiveControls_->show();
+    signalToolColumn_->show();
+    parameterPanel_->setVisible(toggleChannelsAction_->isChecked());
+    toggleAnalysisAction_->setChecked(true);
+    updateAnalysisSidebar();
+    videoDock_->hide();playbackBar_->hide();browserToolbar_->show();deviceLiveControls_->show();
     centralStack_->setCurrentWidget(waveformWidget_);
-    for(auto* action:{toggleChannelsAction_,toggleMarkersAction_,toggleAnalysisAction_,toggleVideoAction_})action->setEnabled(true);
+    for(auto* action:{toggleChannelsAction_,toggleAnalysisAction_,toggleVideoAction_})action->setEnabled(true);
     exportSegmentAction_->setEnabled(hasActiveSignal());openVideoAction_->setEnabled(true);recordAction_->setEnabled(true);
-    switchWorkspace(0);refreshSignalTools();refreshBrowserControls();refreshDeviceStatus();
+    refreshWaveformInteractions();
+    deviceWorkspace_->setLiveViewActive(true);
+    refreshSignalTools();refreshBrowserControls();refreshDeviceStatus();
     setWindowTitle(acquisitionController_->snapshot().deviceName+" — "+version_.productName+" "+version_.version);
 }
 
 void MainWindow::buildFixedWorkspace() {
     auto* root = new QWidget(this);
     auto* layout = new QVBoxLayout(root);
-    layout->setContentsMargins(6, 4, 6, 4);
+    layout->setContentsMargins(10, 8, 10, 4);
     layout->setSpacing(6);
 
-    auto* workspace = new WorkspaceSplitter(root);
+    auto* workbench = new QWidget(root);
+    auto* workbenchLayout = new QVBoxLayout(workbench);
+    workbenchLayout->setContentsMargins(0, 0, 0, 0);
+    auto* workspace = new WorkspaceSplitter(workbench);
+    workbenchLayout->addWidget(workspace);
     signalWorkspaceSplitter_=workspace;
     workspace->setObjectName("eegWorkspaceSplitter");
     workspace->setChildrenCollapsible(false);
-    signalSplitter_ = new WorkspaceSplitter(Qt::Vertical, workspace);
-    signalSplitter_->setObjectName("eegSignalSplitter");
-    signalSplitter_->setChildrenCollapsible(false);
-    auto* analysisSplit = new WorkspaceSplitter(Qt::Vertical, workspace);
+    signalToolColumn_ = new WorkspaceSplitter(Qt::Vertical, workspace);
+    signalToolColumn_->setObjectName("eegToolColumn");
+    signalToolColumn_->hide();
+    auto* analysisSplit = new WorkspaceSplitter(Qt::Vertical, signalToolColumn_);
     analysisSplit->setObjectName("eegAnalysisSplitter");
     analysisSplit->hide(); // The complete data sidebar becomes visible after the first successful open.
     analysisSplit->setChildrenCollapsible(false);
@@ -327,84 +341,18 @@ void MainWindow::buildFixedWorkspace() {
         panel->setTitleBarWidget(new QWidget(panel));
     };
     fixedPanel(channelDock_, "eegChannelPanel");
-    fixedPanel(markerDock_, "eegMarkerPanel");
     fixedPanel(analysisDock_, "eegAnalysisPanel");
-    fixedPanel(videoDock_, "eegVideoPanel");
-    signalSplitter_->addWidget(centralStack_);
-    signalSplitter_->addWidget(videoDock_);
-    // Keep the video compact as the window grows; give extra height to EEG.
-    signalSplitter_->setStretchFactor(0, 1);
-    signalSplitter_->setStretchFactor(1, 0);
-    connect(videoDock_, &QDockWidget::visibilityChanged, this, [this, initialized = false](bool visible) mutable {
-        if (!visible || initialized) return;
-        initialized = true;
-        QTimer::singleShot(0, this, [this]() {
-            const int videoHeight = std::max(150, videoDock_->minimumSizeHint().height());
-            signalSplitter_->setSizes({std::max(180, signalSplitter_->height() - videoHeight
-                - signalSplitter_->handleWidth()), videoHeight});
-        });
-    });
     analysisSplit->addWidget(analysisDock_);
-    parameterTabs_ = new QTabWidget(workspace);
-    parameterTabs_->hide();
-    parameterTabs_->setMinimumWidth(180);
-    parameterTabs_->setUsesScrollButtons(true);
-    parameterTabs_->setObjectName("eegParameterTabs");
-    parameterTabs_->setMinimumHeight(48);
-    parameterTabs_->setDocumentMode(true);
-    channelScroll_->setMinimumHeight(60);
-    channelScroll_->setMaximumHeight(QWIDGETSIZE_MAX);
-    channelScroll_->setFrameShape(QFrame::NoFrame);
-    channelScroll_->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
-    channelPanel_->setHeaderVisible(false);
-    parameterTabs_->addTab(channelDock_, i18n_->text("app.browser.channels"));
-    auto* processingScroll = new QScrollArea(parameterTabs_);
-    processingScroll->setObjectName("eegProcessingScroll");
-    processingScroll->setWidgetResizable(true);
-    processingScroll->setFrameShape(QFrame::NoFrame);
-    processingScroll->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
-    auto* processingPage = new QWidget(processingScroll);
-    auto* processingLayout = new QVBoxLayout(processingPage);
-    processingLayout->setContentsMargins(4, 4, 4, 4);
-    filterPanel_ = new CollapsiblePanel(i18n_->text("app.processing.panel"), processingPage);
-    filterPanel_->setObjectName("eegFilterPanel");
-    filterPanel_->setHeaderVisible(false);
-    filterPanel_->addWidget(filterToolbar_);
-    channelBandpassControls_ = new ChannelBandpassControls(i18n_, filterPanel_);
-    channelBandpassControls_->changed = [this](int channel, std::optional<ChannelBandpassUi> setting) {
-        if (setting) processingState_.setChannelBandpass(channel, *setting);
-        else processingState_.clearChannelBandpass(channel);
-        applyProcessingAndDisplay();
-    };
-    channelFilterPanel_ = new CollapsiblePanel(i18n_->text("app.processing.per_channel"), filterPanel_);
-    channelFilterPanel_->setObjectName("eegPerChannelFilters");
-    channelFilterPanel_->addWidget(channelBandpassControls_);
-    channelFilterPanel_->addWidget(filterToolbar_->findChild<QPushButton*>("eegApplyBandpassToSelected"));
-    channelFilterPanel_->addWidget(filterToolbar_->findChild<QPushButton*>("eegClearChannelBandpass"));
-    channelFilterPanel_->setExpanded(false);
-    filterPanel_->addWidget(channelFilterPanel_);
-    filterPanel_->addWidget(filterToolbar_->findChild<QLabel*>("eegProcessingFeedback"));
-    processingLayout->addWidget(filterPanel_);
-    processingLayout->addStretch();
-    processingScroll->setWidget(processingPage);
-    parameterTabs_->addTab(processingScroll, i18n_->text("app.processing.panel"));
     markerTable_->setMinimumHeight(60);
     markerTable_->setMaximumHeight(QWIDGETSIZE_MAX);
     markerPanel_->setHeaderVisible(false);
-    parameterTabs_->addTab(markerDock_, i18n_->text("app.marker.panel"));
-    // Scope follows the horizontal reading order: shared signal settings,
-    // waveform browsing, then parameters belonging to the active analysis.
+    analysisPanel_->addMarkerPage(markerPanel_);
+    // Keep waveform browsing beside the analysis and shared signal tools.
     auto* signalPage = new QWidget(workspace);signalPage_=signalPage;signalAnalysisPane_=analysisSplit;
     signalPage->setObjectName("eegSignalPage");
     auto* signalLayout = new QVBoxLayout(signalPage);
     signalLayout->setContentsMargins(0, 0, 0, 0);
     signalLayout->setSpacing(6);
-    waveformTitle_ = new QLabel(signalPage);
-    waveformTitle_->setObjectName("eegWaveformHeading");
-    auto titleFont = waveformTitle_->font(); titleFont.setBold(true);
-    waveformTitle_->setFont(titleFont);
-    waveformTitle_->hide();
-    signalLayout->addWidget(waveformTitle_);
     signalLayout->addWidget(browserToolbar_);
     auto* captureControls = new ControlBar(signalPage); captureControls->setWrappedMinimum(true);
     captureBar_ = captureControls; captureBar_->setObjectName("captureReplayControls"); captureBar_->hide();
@@ -415,40 +363,10 @@ void MainWindow::buildFixedWorkspace() {
     captureSummary_ = new QLabel(captureBar_); captureSummary_->setWordWrap(true); captureSummary_->setObjectName("captureReplaySummary");
     captureControls->addPair(captureStreamLabel_, captureStreamCombo_); captureControls->addWidget(captureSummary_);
     // Source details belong with channels, leaving the familiar waveform toolbar compact.
-    channelPanel_->addWidget(captureBar_);
+    processingPanel_->addSourceControls(captureBar_);
     captureControls->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Maximum);
     captureStreamCombo_->setSizeAdjustPolicy(QComboBox::AdjustToMinimumContentsLengthWithIcon);
     captureStreamCombo_->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Fixed);
-    auto* advancedSignal = new CollapsiblePanel(i18n_->text("app.device.wifi_advanced"), filterPanel_);
-    advancedSignal->setObjectName("signalAdvancedProcessing");
-    auto* signalOptions = new QWidget(advancedSignal);
-    auto* signalOptionsForm = new QFormLayout(signalOptions);
-    signalOptionsForm->setContentsMargins(0, 0, 0, 0);
-    signalOptionsForm->setRowWrapPolicy(QFormLayout::WrapAllRows);
-    signalOptionsForm->addRow(waveformDataLabel_, waveformDataCombo_);
-    auto* executionLabel = new QLabel(i18n_->text("app.signal.execution_mode"), signalOptions);
-    executionLabel->setObjectName("signalExecutionLabel");
-    executionLabel->setBuddy(processingModeCombo_);
-    signalOptionsForm->addRow(executionLabel, processingModeCombo_);
-    auto* filteringHint = new QLabel(signalOptions);
-    filteringHint->setObjectName("signalFilteringHint");
-    filteringHint->setTextFormat(Qt::PlainText);
-    filteringHint->setWordWrap(true);
-    filteringHint->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Preferred);
-    signalOptionsForm->addRow(filteringHint);
-    const auto updateFilteringHint = [this, filteringHint] {
-        const auto text = i18n_->text(processingModeCombo_->currentIndex() == 1
-            ? "app.signal.causal_mode_hint" : "app.signal.offline_mode_hint");
-        filteringHint->setText(text);
-        processingModeCombo_->setToolTip(text);
-        processingModeCombo_->setAccessibleDescription(text);
-    };
-    connect(processingModeCombo_, &QComboBox::currentIndexChanged, filteringHint, updateFilteringHint);
-    connect(i18n_, &I18nService::languageChanged, filteringHint, updateFilteringHint);
-    updateFilteringHint();
-    advancedSignal->addWidget(signalOptions);
-    advancedSignal->setExpanded(false);
-    filterPanel_->addWidget(advancedSignal);
     connect(captureStreamCombo_, &QComboBox::currentIndexChanged, this, [this] {
         if(deviceWaveformActive_) {
             liveStreamKey_=captureStreamCombo_->currentData().toString();liveRawSignal_={};liveProcessedSignal_={};
@@ -460,128 +378,43 @@ void MainWindow::buildFixedWorkspace() {
         const auto path = currentFile_.session.path;
         showFileOpenLoading(path); openCaptureHandler_(path, key);
     });
-    signalLayout->addWidget(signalSplitter_, 1);
-    workspace->addWidget(parameterTabs_);
+    // A dedicated dock host keeps the video attached to the waveform area.
+    auto* signalDockHost = new QMainWindow(signalPage);
+    signalDockHost->setWindowFlags(Qt::Widget);
+    signalDockHost->setObjectName("eegSignalDockHost");
+    signalDockHost->setAnimated(false);
+    signalDockHost->setCentralWidget(centralStack_);
+    buildVideoDock(signalDockHost);
+    signalLayout->addWidget(signalDockHost, 1);
     workspace->addWidget(signalPage);
-    workspace->addWidget(analysisSplit);
-    workspace->setStretchFactor(0, 0);
-    // Keep side tools compact and give additional desktop width to the signal.
-    workspace->setStretchFactor(1, 1);
-    workspace->setStretchFactor(2, 0);
-    workspace->setSizes({240, 760, 320});
+    workspace->addWidget(signalToolColumn_);
+    workspace->setStretchFactor(0, 1);
+    workspace->setStretchFactor(1, 0);
+    workspace->setSizes({860, 420});
+    auto* parameterDock = new QWidget(signalToolColumn_);
+    parameterDock->setMinimumSize(250, 240);
+    parameterDock->hide();
+    signalToolColumn_->addWidget(analysisSplit);
+    signalToolColumn_->addWidget(parameterDock);
+    signalToolColumn_->setStretchFactor(0, 1);
+    signalToolColumn_->setStretchFactor(1, 0);
+    signalToolColumn_->setSizes({400, 310});
+    parameterPanel_ = new FloatingParameterPanel(workbench, parameterDock, channelDock_);
+    parameterPanel_->hide();
     compactSignalTabs_=new QTabWidget(workspace);compactSignalTabs_->setObjectName("signalCompactTools");
     compactSignalTabs_->setDocumentMode(true);compactSignalTabs_->setMinimumSize(240,180);compactSignalTabs_->hide();
-    layout->addWidget(workspace, 1);
-    playbackBar_ = new QWidget(root);
+    layout->addWidget(workbench, 1);
+    playbackBar_ = new QFrame(root);
     playbackBar_->setObjectName("eegPlaybackBar");
     auto* playbackLayout = new QVBoxLayout(playbackBar_);
-    playbackLayout->setContentsMargins(0, 0, 0, 0);
+    playbackLayout->setContentsMargins(8, 4, 8, 4);
     playbackLayout->setSpacing(2);
     playbackLayout->addWidget(playbackToolbar_);
     playbackLayout->addWidget(progressRow_);
     layout->addWidget(playbackBar_);
     playbackBar_->hide();
-    workspaceStack_ = new QStackedWidget(this);
-    workspaceStack_->setObjectName("eegWorkspaceStack");
-    workspaceStack_->addWidget(root);
-    const QString separationRoot = repoRoot_.isEmpty() ? QStringLiteral(BF_REPO_ROOT) : repoRoot_;
-    separationController_ = new EegSeparationController(separationRoot, version_, this);
-    connect(separationController_, &EegSeparationController::stateChanged, this, [this] {
-        if (separationResetPending_ && !separationController_->isBusy() && !preparingSeparation_) {
-            separationResetPending_ = false;
-            separationController_->clearSource();
-        }
-    }, Qt::QueuedConnection);
-    const auto snapshots=std::make_shared<QTemporaryDir>(QDir::tempPath()+"/boundfree-signal-snapshots-XXXXXX");
-    snapshotDirectory_=snapshots->path();
-    separationWorkspace_ = new EegSeparationWorkspace(separationController_, i18n_, workspaceStack_);
-    separationWorkspace_->inputActionsChanged = [this] { refreshInputActions(); };
-    // QStackedLayout includes every page's minimum hint. An inactive ICA page
-    // must not constrain the waveform browser's compact window sizes.
-    separationWorkspace_->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Ignored);
-    separationSnapshotExporter_ = new ExportController(separationRoot, version_, this);
-    connect(separationSnapshotExporter_, &ExportController::completed, this, [this](const SidecarExportResult& result) {
-        const bool current = preparingSeparation_ && separationSnapshotExportRequest_ == separationSnapshotRequest_;
-        preparingSeparation_ = false;
-        separationWorkspace_->setInputPending(false);
-        if (current) {
-            if (!separationSnapshotDeviceSource_.isEmpty() &&
-                (acquisitionController_->signalSourceId() != separationSnapshotDeviceSource_ ||
-                 acquisitionController_->snapshot().connection != DeviceConnectionState::Connected))
-                separationWorkspace_->showInputError(makeError("signal.no_samples"));
-            else separationController_->openSource(result.path, {}, true);
-        }
-    });
-    connect(separationSnapshotExporter_, &ExportController::failed, this, [this](const AppError& error) {
-        const bool current = preparingSeparation_ && separationSnapshotExportRequest_ == separationSnapshotRequest_;
-        preparingSeparation_ = false; separationWorkspace_->setInputPending(false);
-        if (current) separationWorkspace_->showInputError(error);
-    });
-    // Delete temporary inputs after both the analysis and snapshot workers join.
-    auto* snapshotOwner = new QObject(this);
-    connect(snapshotOwner, &QObject::destroyed, [snapshots] {});
-    separationWorkspace_->deviceSnapshotRequested = [this](const QString& stream) { prepareDeviceSeparationSnapshot(stream); };
-    workspaceStack_->addWidget(separationWorkspace_);
-    acquisitionController_ = new AcquisitionController(separationRoot, version_, this);
-    liveIcaController_ = new LiveIcaController(acquisitionController_, this);
-    connect(liveIcaController_, &LiveIcaController::activeChanged, separationWorkspace_, &EegSeparationWorkspace::setLiveActive);
-    connect(liveIcaController_, &LiveIcaController::frameReady, separationWorkspace_, &EegSeparationWorkspace::setLiveFrame);
-    connect(liveIcaController_, &LiveIcaController::failed, separationWorkspace_, &EegSeparationWorkspace::showInputError);
-    separationWorkspace_->liveToggleRequested = [this] {
-        if (liveIcaController_->isActive()) liveIcaController_->stop();
-        else if (separationController_->isConfirmed()) liveIcaController_->start(separationController_->output(), separationController_->labels());
-    };
-    connect(separationController_, &EegSeparationController::resultChanged, this, [this] {
-        liveIcaController_->stop(); refreshDeviceStatus();
-    });
-    connect(separationController_, &EegSeparationController::labelsChanged, this, [this] {
-        liveIcaController_->setLabels(separationController_->labels());
-    });
-    connect(separationController_, &EegSeparationController::stateChanged, this, [this] {
-        if (separationController_->isBusy()) liveIcaController_->stop();
-    });
-    separationCollectTimer_ = new QTimer(this);
-    separationCollectTimer_->setInterval(500);
-    connect(separationCollectTimer_, &QTimer::timeout, this, [this] {
-        separationCollectTimer_->stop();
-        if (preparingSeparation_ && separationCollecting_)
-            acquisitionController_->requestRawSignalWindow(separationSnapshotRequest_, separationCollectStream_);
-    });
-    separationWorkspace_->inputCancellationRequested = [this] {
-        ++separationSnapshotRequest_; preparingSeparation_ = separationCollecting_ = false;
-        separationCollectTimer_->stop();
-        separationWorkspace_->setInputPending(separationSnapshotExporter_->isBusy());
-    };
-    connect(acquisitionController_, &AcquisitionController::rawSignalWindowReady, this,
-        [this](quint64 requestId, const WaveformSlice& raw) {
-            if (requestId == separationSnapshotRequest_ && preparingSeparation_) {
-                if (separationCollecting_) {
-                    if (raw.sourceId != separationCollectSource_) {
-                        preparingSeparation_ = separationCollecting_ = false;
-                        separationWorkspace_->setInputPending(false);
-                        separationWorkspace_->showInputError(makeError("signal.no_samples")); return;
-                    }
-                    std::vector<int> channels(raw.data.size()); std::iota(channels.begin(), channels.end(), 0);
-                    double longest = 0;
-                    for (const auto& span : signalContinuousRanges(raw, channels))
-                        longest = std::max(longest, (span.last - span.first) / raw.fs);
-                    if (longest < 5 && separationCollectClock_.elapsed() < 30000) {
-                        separationWorkspace_->setInputProgress(longest);
-                        separationCollectTimer_->start(); return;
-                    }
-                    separationCollecting_ = false;
-                }
-                separationSnapshotDeviceSource_ = raw.sourceId;
-                writeSeparationSnapshot(raw, acquisitionController_->snapshot().deviceName);
-            }
-        });
-    connect(acquisitionController_, &AcquisitionController::rawSignalWindowFailed, this,
-        [this](quint64 requestId, const AppError& error) {
-            if (requestId != separationSnapshotRequest_ || !preparingSeparation_) return;
-            preparingSeparation_ = separationCollecting_ = false; separationCollectTimer_->stop();
-            separationWorkspace_->setInputPending(false);
-            separationWorkspace_->showInputError(error);
-        });
+    const QString resourceRoot = repoRoot_.isEmpty() ? QStringLiteral(BF_REPO_ROOT) : repoRoot_;
+    acquisitionController_ = new AcquisitionController(resourceRoot, version_, this);
     deviceDialog_ = new QDialog(this, Qt::Window);
     deviceDialog_->setObjectName("deviceConnectionWindow"); deviceDialog_->resize(640, 480);
     deviceDialog_->setMinimumSize(600, 420);
@@ -594,18 +427,22 @@ void MainWindow::buildFixedWorkspace() {
     connect(acquisitionController_,&AcquisitionController::signalWindowReady,this,[this](const WaveformSlice& raw,const WaveformSlice& processed){
         if(!deviceWaveformActive_ || liveFrozen_)return;
         const bool changed=liveRawSignal_.sourceId!=raw.sourceId || liveRawSignal_.streamId!=raw.streamId || liveRawSignal_.channelNames!=raw.channelNames || liveRawSignal_.channelIds!=raw.channelIds || liveRawSignal_.channelUnits!=raw.channelUnits || liveRawSignal_.fs!=raw.fs;
-        if(changed){analysisPanel_->invalidate();liveStreamKey_=raw.streamId;processingState_.clearAllChannelBandpass();resetBrowserChannelSelections();
+        if(changed){analysisPanel_->invalidate();liveStreamKey_=raw.streamId;processingState_.clearAllChannelBandpass();
+            processingState_.perChannelNotch.clear();processingPanel_->clearChannels();resetBrowserChannelSelections();
             const auto markerSource=raw.sourceId+"/"+raw.streamId;
             if(liveMarkerSource_!=markerSource){liveMarkerSource_=markerSource;markerStore_.replaceFromEvents({});}
         }
-        liveRawSignal_=raw;liveProcessedSignal_=processed;if(!processed.data.empty())processingError_.clear();
+        const bool wasProcessed = waveformProcessed_;
+        liveRawSignal_ = raw;
+        liveProcessedSignal_ = processed;
         if(processed.data.empty()){liveProcessedSignal_=raw;waveformProcessed_=false;const QSignalBlocker block(waveformDataCombo_);waveformDataCombo_->setCurrentIndex(0);}
-        if(changed){refreshSignalTools();analysisPanel_->refreshInputControls();rebuildChannelControls();refreshBrowserControls();}
+        if(changed || waveformProcessed_ != wasProcessed){refreshSignalTools();analysisPanel_->refreshInputControls();refreshBrowserControls();}
         displayLiveSignal();
         analysisPanel_->requestRefresh(true);
     });
     connect(acquisitionController_,&AcquisitionController::signalWindowFailed,this,[this](const AppError& error){
-        if(deviceWaveformActive_){processingError_=error.code;analysisPanel_->refreshInputSummary();statusBar()->showMessage(i18n_->text(QString("error.%1").arg(error.code)),5000);}
+        if (deviceWaveformActive_)
+            statusBar()->showMessage(i18n_->text(QString("error.%1").arg(error.code)), 5000);
     });
     deviceWorkspace_->liveRequested = [this] { showDeviceWaveform(); deviceDialog_->hide(); };
     deviceWorkspace_->connectionsRequested = [this] { openDeviceConnections(); };
@@ -618,59 +455,30 @@ void MainWindow::buildFixedWorkspace() {
     auto* workspaceLayout = new QVBoxLayout(workspaceRoot);
     workspaceLayout->setContentsMargins(0, 0, 0, 0);
     workspaceLayout->setSpacing(0);
-    workspaceNavigation_ = new QTabBar(workspaceRoot);
-    workspaceNavigation_->setObjectName("eegWorkspaceNavigation");
-    workspaceNavigation_->setExpanding(false);
-    workspaceNavigation_->setUsesScrollButtons(true);
-    workspaceNavigation_->setFocusPolicy(Qt::StrongFocus);
-    workspaceNavigation_->addTab(i18n_->text("app.separation.browser_workspace"));
-    workspaceNavigation_->addTab(i18n_->text("app.separation.separation_workspace"));
-
-    connect(workspaceNavigation_, &QTabBar::currentChanged, this, &MainWindow::switchWorkspace);
-    auto* workspaceHeader = new QWidget(workspaceRoot);
-    workspaceHeader->setObjectName("eegWorkspaceHeader");
-    auto* navigation = new QHBoxLayout(workspaceHeader);
-    navigation->setContentsMargins(8, 4, 8, 4);
-    navigation->setSpacing(12);
-    navigation->addWidget(workspaceNavigation_);
-    navigation->addStretch();
-    workspaceLayout->addWidget(workspaceHeader);
-    workspaceLayout->addWidget(workspaceStack_, 1);
+    workspaceLayout->addWidget(root, 1);
     workspaceLayout->addWidget(deviceLiveControls_);
     deviceWorkspace_->viewControlsOverride = [this]() -> std::optional<DeviceWorkspace::ViewControls> {
-        if (workspaceStack_->currentIndex() != 1) {
-            if (!deviceWaveformActive_ && hasCurrentFile_)
-                return DeviceWorkspace::ViewControls{!playback_.isPlaying(), !openingFile_,
-                    i18n_->text(playback_.isPlaying() ? "app.playback.pause" : "app.playback.play"),
-                    i18n_->text(playback_.isPlaying() ? "app.status.mode.playback" : "app.device.view_paused"),
-                    i18n_->text("app.browser.view_hint"), true};
-            return std::nullopt;
-        }
-        return DeviceWorkspace::ViewControls{separationWorkspace_->viewPaused(), separationWorkspace_->viewControlsAvailable(),
-            separationWorkspace_->viewPauseText(), separationWorkspace_->viewStatusText(), separationWorkspace_->viewHint(), false};
+        if (!deviceWaveformActive_ && hasCurrentFile_)
+            return DeviceWorkspace::ViewControls{!playback_.isPlaying(), !openingFile_,
+                i18n_->text(playback_.isPlaying() ? "app.playback.pause" : "app.playback.play"),
+                i18n_->text(playback_.isPlaying() ? "app.status.mode.playback" : "app.device.view_paused"),
+                i18n_->text("app.browser.view_hint"), true};
+        return std::nullopt;
     };
     deviceWorkspace_->pauseViewOverride = [this] {
-        if (workspaceStack_->currentIndex() != 1) {
-            if (!deviceWaveformActive_ && hasCurrentFile_) { togglePlayback(); return true; }
-            return false;
-        }
-        separationWorkspace_->toggleViewPause(); return true;
+        if (deviceWaveformActive_ || !hasCurrentFile_) return false;
+        togglePlayback();
+        return true;
     };
     deviceWorkspace_->resetViewOverride = [this] {
-        if (workspaceStack_->currentIndex() != 1) {
-            if (!deviceWaveformActive_ && hasCurrentFile_) { resetWaveformView(); return true; }
-            return false;
-        }
-        separationWorkspace_->resetView(); return true;
+        if (deviceWaveformActive_ || !hasCurrentFile_) return false;
+        resetWaveformView();
+        return true;
     };
     deviceWorkspace_->viewHelpOverride = [this] {
-        if (workspaceStack_->currentIndex() != 1) {
-            if (!deviceWaveformActive_ && hasCurrentFile_) {
-                QToolTip::showText(QCursor::pos(), i18n_->text("app.browser.view_hint"), waveformWidget_); return true;
-            }
-            return false;
-        }
-        separationWorkspace_->showPlotHelp(); return true;
+        if (deviceWaveformActive_ || !hasCurrentFile_) return false;
+        QToolTip::showText(QCursor::pos(), i18n_->text("app.browser.view_hint"), waveformWidget_);
+        return true;
     };
     setCentralWidget(workspaceRoot);
 }
@@ -680,56 +488,32 @@ void MainWindow::updateSignalWorkspaceLayout(){
     if(!compactSignalTabs_ || !signalWorkspaceSplitter_)return;
     compactSignalTabs_->setTabText(0,i18n_->text("app.workspace.waveform"));
     compactSignalTabs_->setTabText(1,i18n_->text("app.analysis.panel"));
-    const bool compact=width()<1000;if(compact==compactSignalLayout_)return;
-    compactSignalLayout_=compact;
-    if(compact){
-        compactSignalTabs_->addTab(signalPage_,i18n_->text("app.workspace.waveform"));
-        compactSignalTabs_->addTab(signalAnalysisPane_,i18n_->text("app.analysis.panel"));
-        compactSignalTabs_->show();compactSignalTabs_->setCurrentIndex(0);
-        signalWorkspaceSplitter_->setSizes({180,std::max(240,width()-200)});
-    }else{
-        while(compactSignalTabs_->count())compactSignalTabs_->removeTab(0);
-        signalWorkspaceSplitter_->insertWidget(1,signalPage_);signalWorkspaceSplitter_->insertWidget(2,signalAnalysisPane_);
-        compactSignalTabs_->hide();signalPage_->show();signalAnalysisPane_->setVisible(hasActiveSignal());
-        signalWorkspaceSplitter_->setSizes({240,760,320});
+    const bool compact = width() < 1000;
+    if (compact == compactSignalLayout_) return;
+    compactSignalLayout_ = compact;
+    if (compact) {
+        compactSignalTabs_->addTab(signalPage_, i18n_->text("app.workspace.waveform"));
+        compactSignalTabs_->addTab(signalAnalysisPane_, i18n_->text("app.analysis.panel"));
+        compactSignalTabs_->setTabVisible(1, !analysisDock_->isHidden());
+        compactSignalTabs_->show();
+        compactSignalTabs_->setCurrentIndex(0);
+    } else {
+        while (compactSignalTabs_->count()) compactSignalTabs_->removeTab(0);
+        signalWorkspaceSplitter_->insertWidget(0, signalPage_);
+        signalToolColumn_->insertWidget(0, signalAnalysisPane_);
+        signalToolColumn_->setStretchFactor(0, 1);
+        signalToolColumn_->setStretchFactor(1, 0);
+        signalToolColumn_->setSizes({400, 310});
+        compactSignalTabs_->hide();
+        signalPage_->show();
+        signalAnalysisPane_->setVisible(!analysisDock_->isHidden());
     }
-}
-
-void MainWindow::switchWorkspace(int index) {
-    if (index < 0 || index >= workspaceStack_->count()) return;
-    for (int page = 0; page < workspaceStack_->count(); ++page) {
-        const auto policy = page == index ? QSizePolicy::Preferred : QSizePolicy::Ignored;
-        workspaceStack_->widget(page)->setSizePolicy(policy, policy);
-    }
-    if (index != 0) {
-        if (playback_.isPlaying()) {
-            playback_.pause();
-            playbackTimer_.stop();
-            refreshPlaybackControls();
-            syncVideoToPlayback();
-        }
-        if(index==1 && separationController_->source().path.isEmpty() && !separationController_->isBusy()) {
-            const auto device = acquisitionController_->snapshot();
-            if (device.connection == DeviceConnectionState::Connected && device.acquisition == DeviceAcquisitionState::Streaming)
-                prepareDeviceSeparationSnapshot(deviceWaveformActive_ ? liveStreamKey_ : QString());
-            else if (hasActiveSignal()) prepareSeparationSnapshot();
-        }
-    }
-    if (index != 1) {
-        separationWorkspace_->pausePreview();
-    }
-    workspaceStack_->setCurrentIndex(index);
-    refreshWaveformInteractions();
-    deviceWorkspace_->setLiveViewActive(deviceWaveformActive_ && index == 0);
-    {
-        const QSignalBlocker navigationBlocker(workspaceNavigation_);
-        workspaceNavigation_->setCurrentIndex(index);
-    }
-    if (separationAction_) {
-        const QSignalBlocker actionBlocker(separationAction_);
-        separationAction_->setChecked(index == 1);
-    }
-    refreshInputActions();
+    signalWorkspaceSplitter_->insertWidget(0, compact ? compactSignalTabs_ : signalPage_);
+    signalWorkspaceSplitter_->insertWidget(1, signalToolColumn_);
+    signalWorkspaceSplitter_->setStretchFactor(0, 1);
+    signalWorkspaceSplitter_->setStretchFactor(1, 0);
+    const int toolWidth = compact ? 280 : 420;
+    signalWorkspaceSplitter_->setSizes({width() - toolWidth, toolWidth, 0});
 }
 
 void MainWindow::closeEvent(QCloseEvent* event) {
@@ -747,6 +531,7 @@ void MainWindow::closeEvent(QCloseEvent* event) {
 
 void MainWindow::buildFileMenu() {
     fileMenu_ = new fluent::menus_toolbars::FluentMenu(i18n_->text("app.menu.file"), menuBar());
+    fileMenu_->setObjectName("fileMenu");
     menuBar()->addMenu(fileMenu_);
     openAction_ = fileMenu_->addAction(style()->standardIcon(QStyle::SP_DialogOpenButton), QString());
     openAction_->setObjectName("openCurrentWorkspaceFile");
@@ -758,13 +543,11 @@ void MainWindow::buildFileMenu() {
     openVideoAction_->setShortcut(QKeySequence(Qt::CTRL | Qt::SHIFT | Qt::Key_O));
     connect(openVideoAction_, &QAction::triggered, this, &MainWindow::chooseVideo);
     fileMenu_->addSeparator();
-    openTeachingAction_ = fileMenu_->addAction(QString());
-    openTeachingAction_->setObjectName("openTeachingRecording");
-    connect(openTeachingAction_, &QAction::triggered, this, [this] {
-        if (fileMenuLoading_ || !separationWorkspace_->canChangeInput()) return;
-        separationWorkspace_->openTeachingSource();
-        switchWorkspace(1);
-    });
+    exportSegmentAction_ = fileMenu_->addAction(QString());
+    exportSegmentAction_->setObjectName("fileExportAction");
+    connect(exportSegmentAction_, &QAction::triggered, this, &MainWindow::exportSegment);
+    exportSettings_ = new ExportSettingsWidget(i18n_, exportController_, this);
+    exportSettings_->hide();
     fileMenu_->addSeparator();
     quitAction_ = fileMenu_->addAction(style()->standardIcon(QStyle::SP_DialogCloseButton), QString());
     quitAction_->setShortcut(QKeySequence::Quit);
@@ -781,6 +564,72 @@ void MainWindow::buildDeviceMenu() {
     deviceOpenLogsAction_ = deviceMenu_->addAction(i18n_->text("app.device.open_logs"));
     deviceOpenLogsAction_->setObjectName("deviceOpenLogsAction");
     connect(deviceOpenLogsAction_, &QAction::triggered, acquisitionController_, &AcquisitionController::requestOpenLogs);
+}
+
+void MainWindow::buildToolsMenu() {
+    auto* toolsMenu = new fluent::menus_toolbars::FluentMenu(i18n_->text("app.menu.tools"), menuBar());
+    toolsMenu->setObjectName("toolsMenu");
+    menuBar()->addMenu(toolsMenu);
+    waveformPreviewAction_ = toolsMenu->addAction(i18n_->text("app.signal.preview_settings"));
+    waveformPreviewAction_->setObjectName("eegWaveformPreviewAction");
+    waveformPreviewAction_->setEnabled(false);
+
+    const QString root = repoRoot_.isEmpty() ? QStringLiteral(BF_REPO_ROOT) : repoRoot_;
+    icaLauncher_ = new IcaWorkspaceLauncher(this, toolsMenu, i18n_, root, version_,
+        acquisitionController_, exportController_, [this] { return activeRawSignal(); });
+    auto* sleepAnalysis = toolsMenu->addAction(QString());
+    sleepAnalysis->setObjectName("eegSleepAnalysisAction");
+    sleepAnalysis->setEnabled(false);
+
+    auto* preview = new QDialog(this);
+    preview->setObjectName("signalPreviewSettings");
+    preview->setMinimumWidth(360);
+    preview->resize(440, 250);
+    auto* layout = new QVBoxLayout(preview);
+    layout->addWidget(processingPanel_->buildReferenceWidget(preview));
+    auto* form = new QFormLayout;
+    form->setRowWrapPolicy(QFormLayout::WrapLongRows);
+    form->setFieldGrowthPolicy(QFormLayout::AllNonFixedFieldsGrow);
+    form->addRow(waveformDataLabel_, waveformDataCombo_);
+    auto* executionLabel = new QLabel(preview);
+    executionLabel->setBuddy(processingModeCombo_);
+    form->addRow(executionLabel, processingModeCombo_);
+    layout->addLayout(form);
+    auto* filteringHint = new QLabel(preview);
+    filteringHint->setObjectName("signalFilteringHint");
+    filteringHint->setTextFormat(Qt::PlainText);
+    filteringHint->setWordWrap(true);
+    layout->addWidget(filteringHint);
+    layout->addStretch(1);
+    auto* close = new ActionButton(preview);
+    layout->addWidget(close, 0, Qt::AlignRight);
+    connect(close, &QPushButton::clicked, preview, &QDialog::close);
+
+    const auto updateHint = [this, filteringHint] {
+        const auto text = i18n_->text(processingModeCombo_->currentIndex() == 1
+            ? "app.signal.causal_mode_hint" : "app.signal.offline_mode_hint");
+        filteringHint->setText(text);
+        processingModeCombo_->setToolTip(text);
+        processingModeCombo_->setAccessibleDescription(text);
+    };
+    connect(processingModeCombo_, &QComboBox::currentIndexChanged, filteringHint, updateHint);
+    const auto retranslate = [this, toolsMenu, preview, sleepAnalysis, executionLabel, close, updateHint] {
+        toolsMenu->setTitle(i18n_->text("app.menu.tools"));
+        sleepAnalysis->setText(i18n_->text("app.pro.locked_feature", {{"feature", i18n_->text("app.sleep.title")}}));
+        const auto title = i18n_->text("app.signal.preview_settings");
+        waveformPreviewAction_->setText(title);
+        preview->setWindowTitle(title);
+        executionLabel->setText(i18n_->text("app.signal.execution_mode"));
+        close->setText(i18n_->text("app.help.close"));
+        updateHint();
+    };
+    connect(i18n_, &I18nService::languageChanged, preview, retranslate);
+    retranslate();
+    connect(waveformPreviewAction_, &QAction::triggered, preview, [preview] {
+        preview->show();
+        preview->raise();
+        preview->activateWindow();
+    });
 }
 
 void MainWindow::buildLanguageMenu() {
@@ -822,8 +671,6 @@ void MainWindow::buildViewMenu() {
     menuBar()->addMenu(viewMenu_);
     toggleChannelsAction_ = viewMenu_->addAction(QString());
     toggleChannelsAction_->setObjectName("eegToggleChannels");
-    toggleMarkersAction_ = viewMenu_->addAction(QString());
-    toggleMarkersAction_->setObjectName("eegToggleMarkers");
     toggleAnalysisAction_ = viewMenu_->addAction(QString());
     toggleAnalysisAction_->setObjectName("eegToggleAnalysis");
     toggleVideoAction_ = viewMenu_->addAction(QString());
@@ -835,30 +682,25 @@ void MainWindow::buildViewMenu() {
         connect(action, &QAction::triggered, dock, &QDockWidget::setVisible);
         connect(dock, &QDockWidget::visibilityChanged, action, &QAction::setChecked);
     };
-    // Tab visibility is a user preference. QWidget visibility also changes
-    // when another tab is selected and must not uncheck the View action.
-    const auto wireTabToggle = [this](QAction* action, int index) {
-        action->setEnabled(hasCurrentFile_);
-        action->setCheckable(true);
-        action->setChecked(true);
-        connect(action, &QAction::triggered, this, [this, index](bool checked) {
-            parameterTabs_->setTabVisible(index, checked);
-            if (checked) parameterTabs_->setCurrentIndex(index);
-        });
-    };
-    wireTabToggle(toggleChannelsAction_, 0);
-    wireTabToggle(toggleMarkersAction_, 2);
-    wireToggle(toggleAnalysisAction_, analysisDock_);
-    connect(toggleAnalysisAction_, &QAction::triggered,
-        findChild<QSplitter*>("eegAnalysisSplitter"), &QWidget::setVisible);
-    wireToggle(toggleVideoAction_, videoDock_);
-    viewMenu_->addSeparator();
-    separationAction_ = viewMenu_->addAction(QString());
-    separationAction_->setObjectName("eegOpenSeparation");
-    separationAction_->setCheckable(true);
-    connect(separationAction_, &QAction::triggered, this, [this](bool checked) {
-        switchWorkspace(checked ? 1 : 0);
+    toggleChannelsAction_->setCheckable(true);
+    toggleChannelsAction_->setChecked(true);
+    toggleChannelsAction_->setEnabled(hasCurrentFile_);
+    connect(toggleChannelsAction_, &QAction::triggered, parameterPanel_, &QWidget::setVisible);
+    toggleAnalysisAction_->setCheckable(true);
+    toggleAnalysisAction_->setEnabled(hasCurrentFile_);
+    connect(toggleAnalysisAction_, &QAction::triggered, this, [this](bool visible) {
+        updateAnalysisSidebar();
+        if (visible) analysisPanel_->requestRefresh();
+        else analysisPanel_->invalidate();
     });
+    wireToggle(toggleVideoAction_, videoDock_);
+}
+
+void MainWindow::updateAnalysisSidebar() {
+    const bool visible = toggleAnalysisAction_->isChecked();
+    analysisDock_->setVisible(visible);
+    if (compactSignalLayout_) compactSignalTabs_->setTabVisible(1, visible);
+    else signalAnalysisPane_->setVisible(visible);
 }
 
 void MainWindow::buildThemeMenu() {
@@ -872,7 +714,6 @@ void MainWindow::buildThemeMenu() {
     darkThemeAction_->setCheckable(true);
     themeGroup_->addAction(lightThemeAction_);
     themeGroup_->addAction(darkThemeAction_);
-    // Start with the archived neutral light theme.
     lightThemeAction_->setChecked(true);
     connect(lightThemeAction_, &QAction::triggered, this, [this]() { applyTheme(false); });
     connect(darkThemeAction_, &QAction::triggered, this, [this]() { applyTheme(true); });
@@ -882,7 +723,12 @@ void MainWindow::buildThemeMenu() {
 void MainWindow::applyTheme(bool dark) {
     fluent::FluentElement::setTheme(dark ? fluent::FluentElement::Dark : fluent::FluentElement::Light);
     darkTheme_ = dark;
+    previousWindowAction_->setIcon(paperIcon(PaperIcon::Previous, dark));
+    nextWindowAction_->setIcon(paperIcon(PaperIcon::Next, dark));
+    playAction_->setIcon(paperIcon(playback_.isPlaying() ? PaperIcon::Pause : PaperIcon::Play, dark));
+    parameterPanel_->setDarkTheme(dark);
     const QPalette palette = fluentPalette();
+    openButton_->setIcon(paperIcon(PaperIcon::Folder, dark));
     setPalette(palette);
     for (QWidget* child : findChildren<QWidget*>()) {
         // Palette propagation is enough. Forcing autoFillBackground on every
@@ -892,7 +738,9 @@ void MainWindow::applyTheme(bool dark) {
     }
     setStyleSheet(nativeFluentStyle());
     const QString arrowTone = dark ? QStringLiteral("light") : QStringLiteral("dark");
-    setStyleSheet(styleSheet() + QString(
+    const QString resourceFrame = dark
+        ? QStringLiteral("QFrame#eegResourceUsage { border: 1px solid white; }") : QString();
+    setStyleSheet(styleSheet() + resourceFrame + QString(
         "QSpinBox::up-arrow, QDoubleSpinBox::up-arrow { image: url(:/controls/up-%1.xpm); width: 9px; height: 5px; }"
         "QSpinBox::down-arrow, QDoubleSpinBox::down-arrow { image: url(:/controls/down-%1.xpm); width: 9px; height: 5px; }").arg(arrowTone));
     // Stylesheets can rematerialize some palette roles on Fusion/Windows; re-apply
@@ -916,9 +764,12 @@ void MainWindow::applyTheme(bool dark) {
         waveformWidget_->setPalette(palette);
         waveformWidget_->setDarkTheme(darkTheme_);
     }
-    if (separationWorkspace_) separationWorkspace_->setDarkTheme(darkTheme_);
     if (deviceWorkspace_) deviceWorkspace_->setDarkTheme(darkTheme_);
     if (analysisPanel_ != nullptr) analysisPanel_->setDarkTheme(darkTheme_);
+    welcomeWordmark_->setDarkTheme(dark);
+    static_cast<AppWordmark*>(menuBar()->cornerWidget(Qt::TopRightCorner))->setDarkTheme(dark);
+    icaLauncher_->setDarkTheme(dark);
+    if (auto* help = findChild<HelpCenter*>()) help->refreshTheme();
     update();
 }
 
@@ -938,22 +789,33 @@ void MainWindow::refreshPersistentStatus() {
     statusModeLabel_->setText(i18n_->text(currentModeKey()));
 }
 
-// 输入摘要只描述当前处理链；文本拼接属于处理链状态，仍留在 MainWindow，
-// 由 provider 交给面板显示。
-QString MainWindow::analysisInputSummaryText() const {
-    if (!waveformProcessed_) {
-        return i18n_->text("app.analysis.input_signal") + "\n"
-            + i18n_->text("app.signal.raw") + "\n" + i18n_->text("app.signal.raw_hint")
-            + (processingError_.isEmpty()?QString():"\n"+i18n_->text(QString("error.%1").arg(processingError_)));
-    }
-    return i18n_->text("app.analysis.input_signal") + "\n"
-        + processingDescription() + "\n" + i18n_->text("app.analysis.preprocessing_hint");
-}
-
 QString MainWindow::processingDescription() const {
     const char* reference = processingState_.referenceMode == dsp::ReferenceMode::Car ? "app.processing.ref.car"
         : processingState_.referenceMode == dsp::ReferenceMode::Bipolar ? "app.processing.ref.bipolar" : "app.processing.ref.raw";
     QStringList stages{i18n_->text(reference)};
+    if (processingState_.applyGlobalFiltersToAllChannels) {
+        stages << i18n_->text("app.processing.all_channels");
+        const auto& band = processingState_.allChannelBandpass;
+        if (band.enabled && band.highpassEnabled)
+            stages << QString("%1 %2 Hz").arg(i18n_->text("app.processing.highpass"), i18n_->formatNumber(band.low, 2));
+        if (band.enabled && band.lowpassEnabled)
+            stages << QString("%1 %2 Hz").arg(i18n_->text("app.processing.lowpass"), i18n_->formatNumber(band.high, 2));
+        const auto& notch = processingState_.allChannelNotch;
+        if (notch.enabled) {
+            const auto frequency = QString("%1 Hz ×%2").arg(i18n_->formatNumber(notch.fundamental, 2)).arg(notch.maxMultiple);
+            stages << i18n_->text("app.processing.notch_summary", {{"frequencies", frequency}});
+        }
+        return stages.join(" · ");
+    }
+    QStringList channelNotches;
+    for (const auto& [channel, notch] : processingState_.perChannelNotch) {
+        if (!notch.enabled) continue;
+        channelNotches << QString("%1 %2 Hz ×%3")
+            .arg(activeSignal().channelNames.value(channel, QString("Ch%1").arg(channel + 1)),
+                 i18n_->formatNumber(notch.fundamental, 2)).arg(notch.maxMultiple);
+    }
+    if (!channelNotches.isEmpty())
+        stages << i18n_->text("app.processing.notch_summary", {{"frequencies", channelNotches.join(" / ")}});
     if (processingState_.notchEnabled) {
         QStringList frequencies;
         for (const auto& band : processingState_.notchBands)
@@ -968,6 +830,8 @@ QString MainWindow::processingDescription() const {
             {"high", i18n_->formatNumber(processingState_.bandpassHigh, 1)}});
     if (!processingState_.perChannelBandpass.empty())
         stages << i18n_->text("app.processing.overrides_summary", {{"count", processingState_.channelBandpassOverrideCount()}});
+    if (processingState_.filterSelectedOnly)
+        stages << i18n_->text("app.processing.checked_scope_summary", {{"count", int(processingState_.filterChannels.size())}});
     return stages.join(" · ");
 }
 
@@ -995,6 +859,7 @@ void MainWindow::buildBrowserControls() {
 
     connect(waveformDataCombo_, qOverload<int>(&QComboBox::currentIndexChanged), this, [this](int index) {
         waveformProcessed_ = index == 1;
+        rebuildChannelControls();
         applyProcessingAndDisplay();
     });
     processingModeCombo_=new ChoiceBox(this);processingModeCombo_->setObjectName("signalProcessingMode");
@@ -1007,7 +872,7 @@ void MainWindow::buildBrowserControls() {
     auto* progressLayout = new QHBoxLayout(progressRow_);
     progressLayout->setContentsMargins(4, 0, 4, 0);
 
-    previousWindowAction_ = playbackToolbar_->addAction(style()->standardIcon(QStyle::SP_ArrowBack), QString());
+    previousWindowAction_ = playbackToolbar_->addAction(paperIcon(PaperIcon::Previous, darkTheme_), QString());
     connect(previousWindowAction_, &QAction::triggered, this, [this]() {
         requestWindow(waveformWidget_->timeRange().first - viewState_.windowSeconds);
     });
@@ -1088,34 +953,12 @@ void MainWindow::buildBrowserControls() {
     amplitudeSpin_->setValue(viewState_.amplitudeUv);
     amplitudeSpin_->setSuffix(" uV");
 
-    firstChannelLabel_ = new QLabel(this);
-    firstChannelSpin_ = new QSpinBox(this);
-    firstChannelSpin_->setRange(0, 0);
-    firstChannelSpin_->setValue(viewState_.firstVisibleChannel);
-
     browserToolbar_->addSeparator();
     browserToolbar_->addPair(timeWindowLabel_, timeWindowSpin_);
     browserToolbar_->addSeparator();
     browserToolbar_->addWidget(autoAmplitudeCheck_);
     browserToolbar_->addPair(amplitudeLabel_, amplitudeSpin_);
     browserToolbar_->addSeparator();
-    auto* channelNavigation = new ControlBar(this);
-    channelNavigation->addPair(firstChannelLabel_, firstChannelSpin_);
-
-    channelDock_ = new QDockWidget(this);
-    channelDock_->setAllowedAreas(Qt::LeftDockWidgetArea | Qt::RightDockWidgetArea);
-    channelScroll_ = new QScrollArea(channelDock_);
-    channelScroll_->setWidgetResizable(true);
-    channelListWidget_ = new QWidget(channelScroll_);
-    channelListLayout_ = new QVBoxLayout(channelListWidget_);
-    channelListLayout_->setContentsMargins(4, 4, 4, 4);
-    channelListLayout_->setSpacing(2);
-    channelScroll_->setWidget(channelListWidget_);
-    channelPanel_ = new CollapsiblePanel(i18n_->text("app.browser.channels"), channelDock_);
-    channelPanel_->addWidget(channelNavigation);
-    channelPanel_->addWidget(channelScroll_);
-    channelDock_->setWidget(channelPanel_);
-    channelDock_->hide();
     browserToolbar_->hide();
 
     connect(timeWindowSpin_, qOverload<double>(&QDoubleSpinBox::valueChanged), this, [this](double value) {
@@ -1137,20 +980,15 @@ void MainWindow::buildBrowserControls() {
         if(hasActiveSignal() && activeSignal().unit!="uV")viewState_.amplitudeUv=std::clamp(value,1e-6,1e12);else viewState_.setAmplitudeUv(value);
         applyBrowserStateToWaveform();
     });
-    connect(firstChannelSpin_, qOverload<int>(&QSpinBox::valueChanged), this, [this](int value) {
-        if (refreshingBrowserControls_) {
-            return;
-        }
-        viewState_.setFirstVisibleChannel(value);
-        applyBrowserStateToWaveform();
-    });
 }
 
 void MainWindow::buildPlaybackControls() {
-    playAction_ = playbackToolbar_->addAction(style()->standardIcon(QStyle::SP_MediaPlay), QString());
+    playAction_ = playbackToolbar_->addAction(paperIcon(PaperIcon::Play, darkTheme_), QString());
     playAction_->setObjectName("filePlaybackAction");
+    for (auto* button : playbackToolbar_->findChildren<QToolButton*>())
+        if (button->defaultAction() == playAction_) button->setProperty("playbackPrimary", true);
     connect(playAction_, &QAction::triggered, this, &MainWindow::togglePlayback);
-    nextWindowAction_ = playbackToolbar_->addAction(style()->standardIcon(QStyle::SP_ArrowForward), QString());
+    nextWindowAction_ = playbackToolbar_->addAction(paperIcon(PaperIcon::Next, darkTheme_), QString());
     connect(nextWindowAction_, &QAction::triggered, this, [this]() {
         requestWindow(waveformWidget_->timeRange().first + viewState_.windowSeconds);
     });
@@ -1163,10 +1001,7 @@ void MainWindow::buildPlaybackControls() {
             syncVideoToPlayback();
         }
     });
-    markerModeAction_ = browserToolbar_->addAction(QString());
-    markerModeAction_->setObjectName("eegMarkerMode");
-    markerModeAction_->setCheckable(true);
-    connect(markerModeAction_, &QAction::toggled, this, [this](bool) { refreshWaveformInteractions(); });
+    browserToolbar_->addWidget(new ResourceUsageWidget(i18n_, browserToolbar_));
 }
 
 void MainWindow::buildRecordControls() {
@@ -1174,10 +1009,8 @@ void MainWindow::buildRecordControls() {
     recordController_ = new RecordController(root, version_, this);
     exportController_ = new ExportController(root, version_, this);
     recordAction_ = playbackToolbar_->addAction(QString());
-    exportSegmentAction_ = playbackToolbar_->addAction(QString());
-    recordAction_->setObjectName("fileRecordAction"); exportSegmentAction_->setObjectName("fileExportAction");
+    recordAction_->setObjectName("fileRecordAction");
     connect(recordAction_, &QAction::triggered, this, &MainWindow::toggleRecording);
-    connect(exportSegmentAction_, &QAction::triggered, this, &MainWindow::exportSegment);
     connect(recordController_, &RecordController::started, this, [this](const RecordSummary& summary) {
         lastRecordSummary_ = summary;
         recordElapsed_.restart();
@@ -1214,6 +1047,7 @@ void MainWindow::buildRecordControls() {
     connect(exportController_, &ExportController::failed, this, [this](const AppError& error) {
         exportRunning_ = false;
         exportSegmentAction_->setEnabled(hasActiveSignal());
+        if (error.code == "export.pro_required") exportSettings_->refreshEntitlement();
         statusBar()->showMessage(i18n_->text(QString("error.%1").arg(error.code), error.params), 5000);
     });
 }
@@ -1251,49 +1085,54 @@ void MainWindow::exportSegment() {
         statusBar()->showMessage(i18n_->text(exportController_->isBusy() ? "error.export.busy" : "app.record.no_file"), 3000);
         return;
     }
-    const auto rawInput=activeRawSignal(), displayedInput=activeSignal();
+    exportSettings_->refreshEntitlement();
+    const auto rawInput=activeRawSignal();
     const bool liveInput=deviceWaveformActive_;
     const auto sourcePath=currentFile_.session.path;
     const auto streamKey=currentFile_.session.capture.value("stream_key").toString();
-    const bool displayedProcessed=waveformProcessed_;
+    const auto& processed = liveInput ? liveProcessedSignal_ : activeSignal();
+    const auto filteredInput = exportController_->canExportFiltered() && processed.processed ? processed : WaveformSlice{};
     const bool causalMode=processingModeCombo_->currentIndex()==1;
     const auto range = waveformWidget_->timeRange();
     const ProcessingViewState exportState = processingState_;
     const double contextStart = rawInput.t0;
     const double contextEnd = rawInput.t1;
-    ExportSegmentDialog dialog(i18n_, liveInput?rawInput.t1:signalDurationSeconds_, range.first, range.second,
-                               displayedProcessed, processingDescription(), this);
-    if (dialog.exec() != QDialog::Accepted) return;
+    const auto summary = processingDescription();
+    const double duration = liveInput ? rawInput.t1 : signalDurationSeconds_;
+    ExportSegmentDialog dialog(i18n_, duration, range.first, range.second, exportSettings_->filteredSelected(), summary, this);
+    connect(exportSettings_, &ExportSettingsWidget::filteredSelectionChanged, &dialog, &ExportSegmentDialog::setProcessed);
+    dialog.setOptionsWidget(exportSettings_);
+    const int result = dialog.exec();
+    const bool filtered = dialog.processed();
+    // Keep the format and data choice available for the next export.
+    exportSettings_->hide();
+    exportSettings_->setParent(this);
+    if (result != QDialog::Accepted) return;
     const double t0 = dialog.startTime();
     const double t1 = dialog.endTime();
-    const QString outputPath = QFileDialog::getSaveFileName(this, i18n_->text("app.export.title"), {}, i18n_->text("app.export.filter"));
+    const QString outputPath = exportSettings_->chooseOutputPath(this);
     if (outputPath.isEmpty()) return;
     QVector<SidecarEvent> events;
     for (const Marker& marker : markerStore_.markers()) events.push_back({marker.time, marker.label});
     std::optional<ExportProcessingOptions> processing;
-    if (dialog.processed()) {
+    if (filtered) {
         const bool inCache = t0 >= contextStart && t1 <= contextEnd;
         processing = ExportProcessingOptions{exportState, inCache ? contextStart : t0, inCache ? contextEnd : t1};
     }
     if(!streamKey.isEmpty() && !processing){processing=ExportProcessingOptions{};processing->applyProcessing=false;}
     if(processing){processing->streamKey=streamKey;processing->causal=causalMode;}
-    if(t0>=contextStart && t1<=contextEnd) {
-        WaveformSlice prepared=rawInput;
-        if(dialog.processed()){
-            if(displayedProcessed)prepared=displayedInput;
-            else {try{SignalProcessor processor;prepared=processor.process(rawInput,exportState,causalMode);}
-                catch(const std::exception&){statusBar()->showMessage(i18n_->text("error.signal.invalid_window"),5000);return;}}
-        }
-        const auto snapshot=signalWindowRange(prepared,t0,t1);
+    const bool inCache = t0 >= contextStart && t1 <= contextEnd;
+    const bool cachedFiltered = filteredInput.processed && t0 >= filteredInput.t0 && t1 <= filteredInput.t1;
+    if (inCache && (filtered ? cachedFiltered : liveInput || !streamKey.isEmpty())) {
+        const auto snapshot=signalWindowRange(filtered ? filteredInput : rawInput,t0,t1);
         QJsonObject provenance{{"signal_metadata",snapshot.metadata},{"source_id",snapshot.sourceId},{"stream_id",snapshot.streamId},
-            {"simulated",snapshot.simulated},{"processed",dialog.processed()},
-            {"processing",processingDescription()},{"execution_mode",causalMode?1:0}};
+            {"simulated",snapshot.simulated},{"processed",snapshot.processed},
+            {"processing",filtered ? summary : QString()},{"execution_mode",causalMode?1:0}};
         if(!exportController_->exportSignalAsync(snapshot,outputPath,events,provenance))return;
-        exportRunning_=true;exportSegmentAction_->setEnabled(false);return;
-    }
-    if(liveInput){statusBar()->showMessage(i18n_->text("error.signal.invalid_window"),5000);return;}
-    if (!exportController_->exportAsync(sourcePath, t0, t1, signalDurationSeconds_, outputPath, events, processing)) {
-        statusBar()->showMessage(i18n_->text("error.export.invalid_range", {{"t0", t0}, {"t1", t1}, {"duration", signalDurationSeconds_}}), 3000);
+    } else if (liveInput) {
+        statusBar()->showMessage(i18n_->text("error.signal.invalid_window"), 5000);
+        return;
+    } else if (!exportController_->exportAsync(sourcePath, t0, t1, duration, outputPath, events, processing)) {
         return;
     }
     exportRunning_ = true;
@@ -1318,11 +1157,17 @@ QString MainWindow::exportStatusSummary() const {
         .arg(lastExportResult_.markerCount);
 }
 
-void MainWindow::buildMarkerDock() {
-    markerDock_ = new QDockWidget(this);
-    markerDock_->setAllowedAreas(Qt::LeftDockWidgetArea | Qt::RightDockWidgetArea);
-    auto* content = new QWidget(markerDock_);
+void MainWindow::buildMarkerPage() {
+    markerPanel_ = new CollapsiblePanel(i18n_->text("app.marker.panel"), this);
+    markerPanel_->setObjectName("eegMarkerPanel");
+    auto* content = new QWidget(markerPanel_);
     auto* layout = new QVBoxLayout(content);
+    auto* modeBar = new ControlBar(content);
+    markerModeAction_ = modeBar->addAction(QString());
+    markerModeAction_->setObjectName("eegMarkerMode");
+    markerModeAction_->setCheckable(true);
+    connect(markerModeAction_, &QAction::toggled, this, [this](bool) { refreshWaveformInteractions(); });
+    layout->addWidget(modeBar);
     markerTable_ = new QTableWidget(content);
     markerTable_->setColumnCount(3);
     markerTable_->horizontalHeader()->setSectionResizeMode(1, QHeaderView::Stretch);
@@ -1336,10 +1181,8 @@ void MainWindow::buildMarkerDock() {
     buttons->addWidget(clearMarkersButton_);
     buttons->addWidget(exportMarkersButton_);
     layout->addLayout(buttons);
-    markerPanel_ = new CollapsiblePanel(i18n_->text("app.marker.panel"), markerDock_);
     markerPanel_->addWidget(content);
-    markerDock_->setWidget(markerPanel_);
-    markerDock_->hide();
+    markerPanel_->hide();
     connect(deleteMarkerButton_, &QPushButton::clicked, this, &MainWindow::deleteSelectedMarker);
     connect(clearMarkersButton_, &QPushButton::clicked, this, &MainWindow::clearMarkers);
     connect(exportMarkersButton_, &QPushButton::clicked, this, &MainWindow::exportMarkers);
@@ -1351,12 +1194,9 @@ void MainWindow::buildMarkerDock() {
     });
 }
 
-void MainWindow::buildVideoDock() {
-    videoDock_ = new QDockWidget(this);
-    videoDock_->setAllowedAreas(Qt::BottomDockWidgetArea | Qt::RightDockWidgetArea);
-    videoPanel_ = new VideoPanel(i18n_, videoDock_);
-    videoDock_->setWidget(videoPanel_);
-    videoDock_->hide();
+void MainWindow::buildVideoDock(QMainWindow* host) {
+    videoPanel_ = new VideoPanel(i18n_, host);
+    videoDock_ = new VideoDock(videoPanel_, i18n_, host);
     connect(videoPanel_, &VideoPanel::offsetApplyRequested, this, [this]() {
         videoPanel_->applyOffset(playback_.position(), playback_.isPlaying() && !waitingForPlaybackData_
             && !playbackPanel_->isProgressSliderDown());
@@ -1378,19 +1218,54 @@ void MainWindow::buildVideoDock() {
 
 void MainWindow::buildProcessingControls() {
     processingPanel_ = new EegProcessingPanel(this);
-    filterToolbar_ = processingPanel_->buildWidget(processingState_, this);
+    channelDock_ = new QDockWidget(this);
+    channelDock_->setWidget(processingPanel_->buildChannelWidget(channelDock_));
     connect(processingPanel_, &EegProcessingPanel::changed, this, &MainWindow::onProcessingUiChanged);
-    connect(processingPanel_, &EegProcessingPanel::applyBandpassToSelected, this, &MainWindow::applyBandpassToSelectedChannels);
-    connect(processingPanel_, &EegProcessingPanel::clearPerChannelBandpass, this, &MainWindow::clearPerChannelBandpassOverrides);
+    connect(processingPanel_, &EegProcessingPanel::globalFilterScopeChanged, this, [this](bool applyToAll) {
+        processingState_.applyGlobalFiltersToAllChannels = applyToAll;
+        applyProcessingAndDisplay();
+    });
+    connect(processingPanel_, &EegProcessingPanel::globalBandpassChanged, this, [this](ChannelBandpassUi setting) {
+        processingState_.allChannelBandpass = setting;
+        if (processingState_.applyGlobalFiltersToAllChannels) applyProcessingAndDisplay();
+    });
+    connect(processingPanel_, &EegProcessingPanel::globalNotchChanged, this, [this](ChannelNotchUi setting) {
+        processingState_.allChannelNotch = setting;
+        if (processingState_.applyGlobalFiltersToAllChannels) applyProcessingAndDisplay();
+    });
+    connect(processingPanel_, &EegProcessingPanel::channelVisibilityChanged,
+            this, &MainWindow::setChannelVisibleForBrowser);
+    connect(processingPanel_, &EegProcessingPanel::channelBandpassChanged, this,
+            [this](int channel, ChannelBandpassUi setting) {
+        const auto found = processingState_.perChannelBandpass.find(channel);
+        if (found != processingState_.perChannelBandpass.end()) {
+            const auto& previous = found->second;
+            if (previous.enabled == setting.enabled && previous.low == setting.low && previous.high == setting.high
+                && previous.highpassEnabled == setting.highpassEnabled && previous.lowpassEnabled == setting.lowpassEnabled)
+                return;
+        }
+        processingState_.setChannelBandpass(channel, setting);
+        applyProcessingAndDisplay();
+    });
+    connect(processingPanel_, &EegProcessingPanel::channelNotchChanged, this,
+            [this](int channel, ChannelNotchUi setting) {
+        const auto found = processingState_.perChannelNotch.find(channel);
+        if (found != processingState_.perChannelNotch.end()) {
+            const auto& previous = found->second;
+            if (previous.enabled == setting.enabled && previous.fundamental == setting.fundamental
+                && previous.maxMultiple == setting.maxMultiple) return;
+        }
+        processingState_.perChannelNotch[channel] = setting;
+        applyProcessingAndDisplay();
+    });
 }
 
 void MainWindow::buildAnalysisDock() {
     analysisDock_ = new QDockWidget(this);
     analysisDock_->setAllowedAreas(Qt::RightDockWidgetArea | Qt::BottomDockWidgetArea);
     // 面板取代原来的 analysisPage：dock 的创建、固定化、加入分隔器和显隐仍归这里，
-    // 面板本身持有 dock 内容与标题，并通过 provider 读取当前输入与处理链摘要。
+    // 面板本身持有 dock 内容与标题，并通过 provider 读取当前输入。
     analysisPanel_ = new AnalysisPanel(analysisDock_, i18n_);
-    analysisPanel_->sendSelectionRequested = [this] { prepareSeparationSnapshot(); switchWorkspace(1); };
     analysisPanel_->setInputProvider([this] {
         AnalysisInputContext context;
         if (hasActiveSignal()) context.signal = &activeSignal();
@@ -1399,7 +1274,6 @@ void MainWindow::buildAnalysisDock() {
         context.windowEnd = range.second;
         context.requestBlocked = openingFile_ || windowRequestPending_
             || (playbackPanel_ != nullptr && playbackPanel_->isProgressSliderDown());
-        context.inputSummary = analysisInputSummaryText();
         return context;
     });
 }
@@ -1498,7 +1372,7 @@ void MainWindow::refreshPlaybackControls() {
     if (playAction_ == nullptr) {
         return;
     }
-    playAction_->setIcon(style()->standardIcon(playback_.isPlaying() ? QStyle::SP_MediaPause : QStyle::SP_MediaPlay));
+    playAction_->setIcon(paperIcon(playback_.isPlaying() ? PaperIcon::Pause : PaperIcon::Play, darkTheme_));
     playAction_->setText(i18n_->text(playback_.isPlaying() ? "app.playback.pause" : "app.playback.play"));
     playAction_->setToolTip(playAction_->text());
     const bool scrubbing = playbackPanel_ != nullptr && playbackPanel_->isProgressSliderDown();
@@ -1581,9 +1455,6 @@ void MainWindow::exportMarkers() {
 }
 
 void MainWindow::chooseFile() {
-    if (workspaceStack_->currentIndex() == 1) {
-        separationWorkspace_->chooseSource(); return;
-    }
     const QString path = QFileDialog::getOpenFileName(
         this,
         i18n_->text("app.dialog.open_title"),
@@ -1594,11 +1465,9 @@ void MainWindow::chooseFile() {
     }
 }
 void MainWindow::refreshInputActions() {
-    if (!openAction_ || !openTeachingAction_ || !separationWorkspace_) return;
-    const bool separation = workspaceStack_->currentIndex() == 1;
+    if (!openAction_) return;
     openAction_->setText(i18n_->text("app.action.open"));
-    openAction_->setEnabled(!fileMenuLoading_ && (!separation || separationWorkspace_->canChangeInput()));
-    openTeachingAction_->setEnabled(!fileMenuLoading_ && separationWorkspace_->canChangeInput());
+    openAction_->setEnabled(!fileMenuLoading_);
 }
 
 void MainWindow::chooseCapture() {
@@ -1651,8 +1520,9 @@ void MainWindow::refreshSignalTools() {
     timeWindowSpin_->setRange(.25,deviceWaveformActive_?10.:120.);
     waveformDataCombo_->setEnabled(signal);
     { const QSignalBlocker blocker(waveformDataCombo_); waveformDataCombo_->setCurrentIndex(waveformProcessed_ ? 1 : 0); }
-    filterToolbar_->setEnabled(signal);
-    filterToolbar_->setToolTip(QString());
+    channelDock_->setEnabled(signal);
+    if (waveformPreviewAction_) waveformPreviewAction_->setEnabled(signal);
+    processingModeCombo_->setEnabled(signal);
     amplitudeLabel_->setVisible(true);
     amplitudeSpin_->setVisible(true);
     amplitudeSpin_->setSuffix(" "+(signal?activeSignal().unit:QString("uV")));
@@ -1660,7 +1530,6 @@ void MainWindow::refreshSignalTools() {
     amplitudeSpin_->setRange(voltage?50.:1e-6,voltage?5000.:1e12);
     amplitudeSpin_->setDecimals(voltage || (signal && activeSignal().unit=="count")?0:4);amplitudeSpin_->setMaximumWidth(170);
     autoAmplitudeCheck_->setEnabled(true);
-    if (parameterTabs_) parameterTabs_->setTabEnabled(1, signal);
     if (analysisDock_) analysisDock_->setEnabled(signal);
     if (toggleAnalysisAction_) toggleAnalysisAction_->setEnabled(signal);
     if (recordAction_) recordAction_->setEnabled(signal);
@@ -1711,6 +1580,7 @@ void MainWindow::resetWaveformView() {
 void MainWindow::resetBrowserChannelSelections() {
     viewState_.firstVisibleChannel = 0;
     viewState_.hiddenChannels.clear();
+    processingState_.filterChannels.clear();
     analysisPanel_->resetChannelSelections();
 }
 
@@ -1834,12 +1704,6 @@ void MainWindow::refreshBrowserControls() {
         QSignalBlocker blocker(amplitudeSpin_);
         amplitudeSpin_->setValue(viewState_.amplitudeUv);
     }
-    if (firstChannelSpin_ != nullptr) {
-        QSignalBlocker blocker(firstChannelSpin_);
-        const int maxFirst = std::max(0, channelCount() - 1);
-        firstChannelSpin_->setRange(0, maxFirst);
-        firstChannelSpin_->setValue(std::min(viewState_.firstVisibleChannel, maxFirst));
-    }
     if (positionSpin_ != nullptr) {
         QSignalBlocker blocker(positionSpin_);
         positionSpin_->setRange(0.0, playback_.duration());
@@ -1858,66 +1722,25 @@ int MainWindow::channelCount() const {
     return static_cast<int>(activeSignal().data.size());
 }
 
-void MainWindow::rebuildChannelControls() {
-    if (channelListLayout_ == nullptr) {
-        return;
-    }
-
+QStringList MainWindow::channelRowNames() const {
+    if (!hasActiveSignal()) return {};
+    const auto& raw = activeRawSignal();
     QStringList names;
-    for (int channel = 0; channel < channelCount(); ++channel) {
-        names.push_back(channel < activeSignal().channelNames.size()
-            ? activeSignal().channelNames[channel] : QString("Ch%1").arg(channel + 1));
+    for (int i = 0; i < static_cast<int>(raw.data.size()); ++i)
+        names << (i < raw.channelNames.size() ? raw.channelNames[i] : QString("Ch%1").arg(i + 1));
+    if (waveformProcessed_ && processingState_.referenceMode == dsp::ReferenceMode::Bipolar && names.size() >= 2) {
+        QStringList pairs;
+        for (int i = 0; i + 1 < names.size(); ++i)
+            pairs << names[i] + "-" + names[i + 1];
+        return pairs;
     }
-    if (channelBandpassControls_ != nullptr) {
-        QStringList processingNames = activeRawSignal().channelNames;
-        if (processingState_.referenceMode == dsp::ReferenceMode::Bipolar && processingNames.size() >= 2) {
-            processingNames.clear();
-            for (int index = 0; index + 1 < activeRawSignal().channelNames.size(); ++index)
-                processingNames << activeRawSignal().channelNames[index] + "-" + activeRawSignal().channelNames[index + 1];
-        }
-        channelBandpassControls_->refresh(processingNames, hasActiveSignal() ? activeSignal().fs : 0.0, processingState_);
-    }
-    // Overrides address reference outputs. Raw input identities may differ.
-    if (channelFilterPanel_) {
-        channelFilterPanel_->setEnabled(waveformProcessed_);
-        channelFilterPanel_->setToolTip(waveformProcessed_ ? QString() : i18n_->text("app.signal.raw_hint"));
-    }
-    if (names == channelControlNames_ && channelChecks_.size() == names.size()) {
-        for (int channel = 0; channel < channelChecks_.size(); ++channel) {
-            const QSignalBlocker blocker(channelChecks_[channel]);
-            channelChecks_[channel]->setChecked(viewState_.isChannelVisible(channel));
-        }
-        return;
-    }
-    channelControlNames_ = names;
-    while (QLayoutItem* item = channelListLayout_->takeAt(0)) {
-        if (QWidget* widget = item->widget()) {
-            widget->deleteLater();
-        }
-        delete item;
-    }
-    channelChecks_.clear();
+    return names;
+}
 
-    if (!hasActiveSignal()) {
-        return;
-    }
-
-    const int nChannels = channelCount();
-    for (int channel = 0; channel < nChannels; ++channel) {
-        const QString label = names[channel];
-        auto* check = new CheckOption(label, channelListWidget_);
-        check->setChecked(viewState_.isChannelVisible(channel));
-        connect(check, &QCheckBox::toggled, this, [this, channel](bool checked) {
-            if (refreshingBrowserControls_) {
-                return;
-            }
-            viewState_.setChannelVisible(channel, checked);
-            applyBrowserStateToWaveform();
-        });
-        channelListLayout_->addWidget(check);
-        channelChecks_.push_back(check);
-    }
-    channelListLayout_->addStretch(1);
+void MainWindow::rebuildChannelControls() {
+    if (processingPanel_)
+        processingPanel_->setChannels(channelRowNames(), activeRawSignal().fs,
+                                      waveformProcessed_, processingState_, viewState_);
 }
 
 void MainWindow::retranslateUi() {
@@ -1938,27 +1761,12 @@ void MainWindow::retranslateUi() {
     centralLabel_->setText(i18n_->text(emptyStateKey_, emptyStateParams_));
     fileMenu_->setTitle(i18n_->text("app.menu.file"));
     fileMenu_->menuAction()->setText(i18n_->text("app.menu.file"));
-    openAction_->setText(i18n_->text("app.action.open"));
-    openTeachingAction_->setText(i18n_->text("app.separation.open_teaching"));
     refreshInputActions();
     openVideoAction_->setText(i18n_->text("app.video.open"));
     openButton_->setText(i18n_->text("app.action.open"));
     quitAction_->setText(i18n_->text("app.action.quit"));
     languageMenu_->setTitle(i18n_->text("app.menu.language"));
     languageMenu_->menuAction()->setText(i18n_->text("app.menu.language"));
-    if (separationAction_) separationAction_->setText(i18n_->text("app.separation.separation_workspace"));
-    if (workspaceNavigation_) {
-        workspaceNavigation_->setAccessibleName(i18n_->text("app.separation.workspace_navigation"));
-        workspaceNavigation_->setTabText(0, i18n_->text("app.separation.browser_workspace"));
-        workspaceNavigation_->setTabText(1, i18n_->text("app.separation.separation_workspace"));
-
-        const QString workspaceHelp = i18n_->text("app.separation.browser_workspace_help");
-        workspaceNavigation_->setTabToolTip(0, workspaceHelp);
-        workspaceNavigation_->setTabToolTip(1, workspaceHelp);
-
-        workspaceNavigation_->setAccessibleDescription(workspaceHelp);
-        if (separationAction_) separationAction_->setToolTip(workspaceHelp);
-    }
     if (deviceWorkspace_) deviceWorkspace_->retranslateUi();
     if (deviceDialog_) deviceDialog_->setWindowTitle(i18n_->text("app.device.manager_title"));
     deviceMenu_->setTitle(i18n_->text("app.menu.device"));
@@ -1968,7 +1776,6 @@ void MainWindow::retranslateUi() {
     viewMenu_->setTitle(i18n_->text("app.menu.view"));
     viewMenu_->menuAction()->setText(i18n_->text("app.menu.view"));
     toggleChannelsAction_->setText(i18n_->text("app.view.channels"));
-    toggleMarkersAction_->setText(i18n_->text("app.view.markers"));
     toggleAnalysisAction_->setText(i18n_->text("app.view.analysis"));
     toggleVideoAction_->setText(i18n_->text("app.view.video"));
     themeMenu_->setTitle(i18n_->text("app.menu.theme"));
@@ -1987,8 +1794,6 @@ void MainWindow::retranslateUi() {
     nextWindowAction_->setToolTip(i18n_->text("app.browser.next"));
     positionLabel_->setText(i18n_->text("app.browser.position"));
     timeWindowLabel_->setText(i18n_->text("app.browser.window"));
-    findChild<CollapsiblePanel*>("signalAdvancedProcessing")->setTitle(i18n_->text("app.device.wifi_advanced"));
-    findChild<QLabel*>("signalExecutionLabel")->setText(i18n_->text("app.signal.execution_mode"));
     waveformDataLabel_->setText(i18n_->text("app.signal.data"));
     waveformDataCombo_->setAccessibleName(waveformDataLabel_->text());
     waveformDataCombo_->setToolTip(i18n_->text("app.signal.mode_hint"));
@@ -2006,27 +1811,10 @@ void MainWindow::retranslateUi() {
     amplitudeLabel_->setText(i18n_->text("app.browser.amplitude"));
     amplitudeSpin_->setAccessibleName(amplitudeLabel_->text());
     static_cast<PresetDoubleSpinBox*>(amplitudeSpin_)->setPresetAccessibleName(amplitudeLabel_->text());
-    firstChannelLabel_->setText(i18n_->text("app.browser.first_channel"));
     waveformWidget_->setAxisLabels(i18n_->text("app.analysis.time"), i18n_->text(hasActiveSignal() && activeSignal().unit!="uV" ? "app.device.signal_amplitude" : "app.analysis.amplitude"));
     waveformWidget_->setNumberLocale(i18n_->qlocale());
     channelDock_->setWindowTitle(i18n_->text("app.browser.channels"));
-    channelPanel_->setTitle(i18n_->text("app.browser.channels"));
-    if (parameterTabs_) {
-        parameterTabs_->setTabText(0, i18n_->text("app.browser.channels"));
-        parameterTabs_->setTabText(1, i18n_->text("app.processing.panel"));
-        parameterTabs_->setTabText(2, i18n_->text("app.marker.panel"));
-    }
-    if (processingPanel_ != nullptr) {
-        processingPanel_->retranslateUi(i18n_);
-        if (!waveformProcessed_) {
-            for (const char* name : {"eegProcessingScope", "eegProcessingFeedback"})
-                if (auto* label = findChild<QLabel*>(name)) label->setText(i18n_->text("app.signal.raw_hint"));
-        }
-        if (channelBandpassControls_ != nullptr) channelBandpassControls_->retranslate();
-        if (channelFilterPanel_) channelFilterPanel_->setTitle(i18n_->text("app.processing.per_channel"));
-        if (filterPanel_) filterPanel_->setTitle(i18n_->text("app.processing.panel"));
-    }
-    waveformTitle_->setText(i18n_->text("app.workspace.waveform"));
+    if (processingPanel_) processingPanel_->retranslateUi(i18n_);
     // 窄窗口的标签文案与拆装属于 MainWindow；面板内部标题、摘要、页签与已算结果的重译
     // 由面板自己负责。两者都是纯文本/布局更新，不发起分析请求。
     updateSignalWorkspaceLayout();
@@ -2038,7 +1826,7 @@ void MainWindow::retranslateUi() {
     if (playbackPanel_ != nullptr) {
         playbackPanel_->retranslateUi(i18n_);
     }
-    markerDock_->setWindowTitle(i18n_->text("app.marker.panel"));
+    parameterPanel_->setMoveInstructions(i18n_->text("app.processing.move_panel"), i18n_->text("app.processing.return_panel"));
     markerPanel_->setTitle(i18n_->text("app.marker.panel"));
     markerTable_->setHorizontalHeaderLabels({i18n_->text("app.marker.time"), i18n_->text("app.marker.label"), i18n_->text("app.marker.color")});
     deleteMarkerButton_->setText(i18n_->text("app.marker.delete"));
@@ -2046,7 +1834,6 @@ void MainWindow::retranslateUi() {
     exportMarkersButton_->setText(i18n_->text("app.marker.export"));
     recordAction_->setText(i18n_->text(recordController_ != nullptr && recordController_->isActive() ? "app.record.stop" : "app.record.start"));
     exportSegmentAction_->setText(i18n_->text("app.export.action"));
-    videoDock_->setWindowTitle(i18n_->text("app.video.panel"));
     videoPanel_->retranslateUi();
 
     if (statusKey_ == "app.status.sidecar_failed" || statusKey_ == "app.status.file_failed") {
@@ -2080,18 +1867,6 @@ void MainWindow::setSidecarFailed(const AppError& error) {
     retranslateUi();
 }
 
-void MainWindow::resetSeparationForBrowserSource() {
-    liveIcaController_->stop();
-    separationCollecting_ = false; separationCollectTimer_->stop();
-    preparingSeparation_ = false; // Reject a late snapshot handoff from the previous source.
-    ++separationSnapshotRequest_;
-    separationWorkspace_->setInputPending(separationSnapshotExporter_->isBusy());
-    switchWorkspace(0);
-    separationController_->clearSource();
-    // Atomic publication may already be committed; discard its view after acknowledgement.
-    separationResetPending_ = separationController_->isBusy();
-}
-
 void MainWindow::showFileOpenLoading(const QString& path) {
     if (deviceWaveformActive_) {
         deviceWaveformActive_ = false; setProperty("deviceWaveformActive", false);
@@ -2106,8 +1881,6 @@ void MainWindow::showFileOpenLoading(const QString& path) {
         centralStack_->setCurrentWidget(emptyPage_);
         emptyStateKey_ = "app.main.empty_state"; emptyStateParams_ = {};
     }
-    if (!hasCurrentFile_ || currentFile_.session.path != path)
-        resetSeparationForBrowserSource();
     cancelScrubPreview();
     openingFile_ = true;
     playback_.pause();
@@ -2131,9 +1904,6 @@ void MainWindow::showFileOpenResult(const FileOpenResult& result) {
         playbackPrefetchPending_ = windowRequestPending_ = waitingForPlaybackData_ = false;
         return;
     }
-    if ((!hasCurrentFile_ || currentFile_.session.path != result.session.path)
-        && (!separationController_->source().path.isEmpty() || separationController_->isBusy()))
-        resetSeparationForBrowserSource();
     setLoading(false);
     const bool sameSession = !openingFile_ && hasCurrentFile_ && currentFile_.session.path == result.session.path;
     if (!sameSession) cancelScrubPreview();
@@ -2186,7 +1956,7 @@ void MainWindow::showFileOpenResult(const FileOpenResult& result) {
     rawWaveform_.sourceId=result.session.path;
     rawWaveform_.streamId=result.session.capture.value("stream_key").toString();
     hasCurrentFile_ = true;
-    for (QAction* action : {toggleChannelsAction_, toggleMarkersAction_, toggleAnalysisAction_, toggleVideoAction_})
+    for (QAction* action : {toggleChannelsAction_, toggleAnalysisAction_, toggleVideoAction_})
         action->setEnabled(true);
     if (!sameSession && recordController_ != nullptr && recordController_->isActive()) {
         recordController_->stop();
@@ -2197,8 +1967,8 @@ void MainWindow::showFileOpenResult(const FileOpenResult& result) {
         if (isCaptureReplay()) viewState_.setWindowSeconds(2.0);
         waveformWidget_->setAmplitudeZoom(1);
         resetBrowserChannelSelections();
-        processingState_.clearAllChannelBandpass();
-        if (channelBandpassControls_ != nullptr) channelBandpassControls_->refresh({}, 0.0, processingState_);
+        processingState_.clearAllChannelBandpass(); processingState_.perChannelNotch.clear();
+        processingPanel_->clearChannels();
     }
     playbackPrefetchPending_ = false;
     windowRequestPending_ = false;
@@ -2217,8 +1987,7 @@ void MainWindow::showFileOpenResult(const FileOpenResult& result) {
     }
     centralStack_->setCurrentWidget(waveformWidget_);
     browserToolbar_->show();
-    waveformTitle_->show();
-    parameterTabs_->show();
+    signalToolColumn_->show();
     playbackBar_->show();
     if (!sameSession) {
         // The initial reader window is a cache, not the visible time span.
@@ -2242,20 +2011,15 @@ void MainWindow::showFileOpenResult(const FileOpenResult& result) {
         markerStore_.replaceFromEvents(events);
     }
     if (!sameSession) {
-        parameterTabs_->setTabVisible(0, true);
-        parameterTabs_->setTabVisible(2, true);
+        parameterPanel_->show();
         toggleChannelsAction_->setChecked(true);
-        toggleMarkersAction_->setChecked(true);
-        parameterTabs_->setCurrentIndex(1);
+        toggleAnalysisAction_->setChecked(true);
+        updateAnalysisSidebar();
     }
     refreshBrowserControls();
     refreshProcessingControls();
     applyProcessingAndDisplay();
     analysisPanel_->refreshInputControls();
-    if (!sameSession) {
-        analysisDock_->show();
-        if(!compactSignalLayout_)findChild<QSplitter*>("eegAnalysisSplitter")->show();
-    }
     refreshPersistentStatus();
     refreshPlaybackControls();
     refreshMarkerControls();
@@ -2361,86 +2125,14 @@ void MainWindow::onProcessingUiChanged() {
     if (processingPanel_ == nullptr) {
         return;
     }
+    const auto previousReference = processingState_.referenceMode;
     processingPanel_->writeToState(processingState_);
-    refreshProcessingControls();
-    applyProcessingAndDisplay();
-}
-
-void MainWindow::applyBandpassToSelectedChannels() {
-    // Write the current global bandpass (enabled/low/high) as a per-channel
-    // override onto every visible channel. Channels not visible keep whatever
-    // override they had (or fall back to global). This keeps the global knobs
-    // as the default while letting the user specialize specific channels.
-    const ChannelBandpassUi setting{
-        processingState_.globalBandpassEnabled,
-        processingState_.bandpassLow,
-        processingState_.bandpassHigh,
-    };
-    const int nChannels = channelCount();
-    for (int ch = 0; ch < nChannels; ++ch) {
-        if (viewState_.isChannelVisible(ch)) {
-            processingState_.setChannelBandpass(ch, setting);
-        }
+    if ((previousReference == dsp::ReferenceMode::Bipolar) != (processingState_.referenceMode == dsp::ReferenceMode::Bipolar)) {
+        processingState_.filterChannels.clear();
+        rebuildChannelControls();
     }
     refreshProcessingControls();
     applyProcessingAndDisplay();
-}
-
-void MainWindow::clearPerChannelBandpassOverrides() {
-    processingState_.clearAllChannelBandpass();
-    if (channelBandpassControls_) channelBandpassControls_->clearDrafts();
-    refreshProcessingControls();
-    applyProcessingAndDisplay();
-}
-
-void MainWindow::prepareSeparationSnapshot(){
-    if (deviceWaveformActive_) { prepareDeviceSeparationSnapshot(liveStreamKey_); return; }
-    if (preparingSeparation_ || separationSnapshotExporter_->isBusy() || separationController_->isBusy()) return;
-    ++separationSnapshotRequest_; preparingSeparation_ = true;
-    separationSnapshotDeviceSource_.clear();
-    separationWorkspace_->setInputPending(true);
-    writeSeparationSnapshot(activeRawSignal(), QFileInfo(currentFile_.session.path).fileName());
-}
-
-void MainWindow::prepareDeviceSeparationSnapshot(const QString& stream) {
-    if (preparingSeparation_ || separationSnapshotExporter_->isBusy() || separationController_->isBusy()) return;
-    ++separationSnapshotRequest_; preparingSeparation_ = true;
-    liveIcaController_->stop();
-    separationCollecting_ = true; separationCollectClock_.start();
-    separationCollectStream_ = stream; separationCollectSource_ = acquisitionController_->signalSourceId();
-    separationWorkspace_->setInputPending(true);
-    acquisitionController_->requestRawSignalWindow(separationSnapshotRequest_, stream);
-}
-
-void MainWindow::writeSeparationSnapshot(const WaveformSlice& raw, const QString& name) {
-    const auto fail = [this](const QString& code) {
-        preparingSeparation_ = false; separationWorkspace_->setInputPending(false);
-        separationWorkspace_->showInputError(makeError(code));
-    };
-    if (raw.displayOnly || !std::isfinite(raw.fs) || raw.fs <= 0 || snapshotDirectory_.isEmpty()) {
-        fail("signal.invalid_window"); return;
-    }
-    if (raw.unit == "mixed") { fail("signal.incompatible_units"); return; }
-    std::vector<int> channels(raw.data.size()); std::iota(channels.begin(), channels.end(), 0);
-    const auto spans = signalContinuousRanges(raw, channels);
-    SignalRange span;
-    // Prefer the latest of equally long segments; never join across a gap.
-    for (const auto& candidate : spans)
-        if (candidate.last - candidate.first >= span.last - span.first) span = candidate;
-    const double seconds = (span.last - span.first) / raw.fs;
-    if (seconds < 5.0) { fail("signal.insufficient_continuous_data"); return; }
-    const double start = span.start + std::max(0.0, seconds - 120.0);
-    auto snapshot = signalWindowRange(raw, start, span.start + seconds);
-    snapshot.sampleTimes.clear();
-    const auto path = QDir(snapshotDirectory_).filePath(QUuid::createUuid().toString(QUuid::WithoutBraces) + ".h5");
-    QJsonObject provenance{{"signal_metadata", snapshot.metadata}, {"source_id", snapshot.sourceId},
-        {"source_name", name}, {"stream_id", snapshot.streamId}, {"simulated", snapshot.simulated},
-        {"channel_ids", QJsonArray::fromStringList(snapshot.channelIds)},
-        {"channel_units", QJsonArray::fromStringList(snapshot.channelUnits)},
-        {"source_start_seconds", start}, {"source_end_seconds", span.start + seconds},
-        {"input_precision", "float32_projection"}, {"signal_role", "original_analysis_snapshot"}};
-    separationSnapshotExportRequest_ = separationSnapshotRequest_;
-    if (!separationSnapshotExporter_->exportSignalAsync(snapshot, path, {}, provenance)) fail("signal.invalid_window");
 }
 
 bool MainWindow::hasActiveSignal() const {return deviceWaveformActive_?!liveRawSignal_.data.empty():hasCurrentFile_;}
@@ -2472,12 +2164,14 @@ WaveformSlice MainWindow::selectedWaveform() {
     if(!waveformProcessed_)return rawWaveform_;
     try {
         SignalProcessor processor;
-        auto result=processor.process(rawWaveform_,processingState_,processingModeCombo_ && processingModeCombo_->currentIndex()==1);
-        processingError_.clear();return result;
-    } catch(const std::exception& error) {
-        processingError_=QString::fromUtf8(error.what());
-        if(!processingError_.startsWith("signal."))processingError_="signal.invalid_window";
-        waveformProcessed_=false;const QSignalBlocker block(waveformDataCombo_);waveformDataCombo_->setCurrentIndex(0);
+        return processor.process(rawWaveform_, processingState_, processingModeCombo_ && processingModeCombo_->currentIndex() == 1);
+    } catch (const std::exception& error) {
+        auto code = QString::fromUtf8(error.what());
+        if (!code.startsWith("signal.")) code = QStringLiteral("signal.invalid_window");
+        waveformProcessed_ = false;
+        const QSignalBlocker block(waveformDataCombo_);
+        waveformDataCombo_->setCurrentIndex(0);
+        statusBar()->showMessage(i18n_->text(QString("error.%1").arg(code)), 5000);
         return rawWaveform_;
     }
 }
@@ -2489,7 +2183,8 @@ void MainWindow::applyProcessingAndDisplay() {
             try{SignalProcessor p;liveProcessedSignal_=p.process(liveRawSignal_,processingState_,processingModeCombo_->currentIndex()==1);displayLiveSignal();analysisPanel_->requestRefresh();}
             catch(const std::exception& e){statusBar()->showMessage(i18n_->text(QString("error.%1").arg(QString::fromUtf8(e.what()))),5000);}
         }
-        analysisPanel_->refreshInputSummary();return;
+        rebuildChannelControls();
+        return;
     }
     if (!hasCurrentFile_) {
         return;
@@ -2522,10 +2217,9 @@ QString MainWindow::browserStatusText() const {
 
 QString MainWindow::channelCheckSummary() const {
     QStringList parts;
-    for (int channel = 0; channel < channelChecks_.size(); ++channel) {
-        const QCheckBox* check = channelChecks_[channel];
-        parts.push_back(QString("%1:%2").arg(check->text(), check->isChecked() ? "on" : "off"));
-    }
+    const auto names = channelRowNames();
+    for (int channel = 0; channel < names.size(); ++channel)
+        parts.push_back(QString("%1:%2").arg(names[channel], viewState_.isChannelVisible(channel) ? "on" : "off"));
     return parts.join(",");
 }
 

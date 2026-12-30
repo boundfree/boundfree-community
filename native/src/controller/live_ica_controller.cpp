@@ -48,6 +48,10 @@ LiveIcaController::LiveIcaController(AcquisitionController* acquisition, QObject
 }
 void LiveIcaController::start(std::shared_ptr<const SeparationOutput> model, const std::vector<int>& labels) {
     stop();
+    if (entitlementCheck_ && !entitlementCheck_()) {
+        emit failed(makeError("analysis.pro_required"));
+        return;
+    }
     if (!model || !liveIcaModelCompatible(*model, acquisition_->signalSourceId()) ||
         acquisition_->snapshot().connection != DeviceConnectionState::Connected ||
         acquisition_->snapshot().acquisition != DeviceAcquisitionState::Streaming) {

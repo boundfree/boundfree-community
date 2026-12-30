@@ -51,8 +51,9 @@ inline int smokeCaptureReplay(int argc, char** argv, const VersionInfo& version,
     auto* streams = window.findChild<QComboBox*>("captureReplayStream");
     auto* summary = window.findChild<QLabel*>("captureReplaySummary");
     auto* bar = window.findChild<QWidget*>("captureReplayControls");
-    auto* parameters = window.findChild<QTabWidget*>("eegParameterTabs");
-    parameters->setCurrentIndex(0); wait(20);
+    auto* channels = window.findChild<QWidget*>("eegChannelPanel");
+    if (!channels) return fail("missing_channel_tools");
+    wait(20);
     auto* position = window.findChild<QDoubleSpinBox*>("eegPlaybackPosition");
     auto* record = window.findChild<QAction*>("fileRecordAction");
     auto* exportAction = window.findChild<QAction*>("fileExportAction");
@@ -87,11 +88,10 @@ inline int smokeCaptureReplay(int argc, char** argv, const VersionInfo& version,
     if (!until(analysisMatchesView)) return fail("initial_analysis_does_not_match_visible_window");
     const auto screenshotDir = qEnvironmentVariable("BF_LAYOUT_SCREENSHOT_DIR");
     automatic->setChecked(true);
-    parameters->setCurrentIndex(1);
     window.resize(1870, 1000); wait(30);
     auto* columns = window.findChild<QSplitter*>("eegWorkspaceSplitter");
-    if (!columns || columns->sizes().size() < 3 ||
-        columns->sizes()[1] < columns->sizes()[2] * 2) return fail("default_waveform_width");
+    if (!columns || columns->sizes().size() < 2 ||
+        columns->sizes()[0] < columns->sizes()[1] * 2) return fail("default_waveform_width");
     if (!screenshotDir.isEmpty()) {
         QDir().mkpath(screenshotDir);
         if (!window.grab().save(QDir(screenshotDir).filePath("capture-initial-2s.png"))) return fail("initial_view_screenshot");
@@ -106,7 +106,7 @@ inline int smokeCaptureReplay(int argc, char** argv, const VersionInfo& version,
     if (!screenshotDir.isEmpty() && !window.grab().save(QDir(screenshotDir).filePath("capture-zoom-0.25s.png")))
         return fail("zoomed_view_screenshot");
     const auto defaultWidths = columns->sizes();
-    columns->setSizes({280, 900, 500}); wait(30);
+    columns->setSizes({1200, 500, 0}); wait(30);
     if (columns->sizes() == defaultWidths) return fail("manual_splitter_resize");
     const auto customWidths = columns->sizes();
     seconds->setValue(2);
@@ -129,14 +129,17 @@ inline int smokeCaptureReplay(int argc, char** argv, const VersionInfo& version,
         const double start = position->value(); play->trigger(); wait(250); play->trigger();
         if (position->value() <= start) return fail("playback_advances");
     }
-    parameters->setCurrentIndex(1);
     automatic->setChecked(true);
     const auto directory = qEnvironmentVariable("BF_LAYOUT_SCREENSHOT_DIR");
     for (const auto& locale : {QString("zh_CN"), QString("en_US"), QString("ja_JP"), QString("zh_TW")}) {
         if (!i18n.loadLocale(locale, &failure)) return fail("locale");
         for (const auto size : {QSize(1280,800), QSize(760,560)}) {
             window.resize(size); wait(30);
-            if (window.size() != size || bar->isHidden() || wave->height() < 180) {
+            window.resize(size); wait(30);
+            // A wrapped toolbar can raise the minimum height on a narrow display.
+            const int maxHeight = std::max(size.height(), window.minimumHeight());
+            if (window.width() != size.width() || window.height() < size.height()
+                || window.height() > maxHeight || bar->isHidden() || wave->height() < 180) {
                 std::cerr<<"layout actual="<<window.width()<<"x"<<window.height()<<" expected="<<size.width()<<"x"<<size.height()<<" wave="<<wave->width()<<"x"<<wave->height()<<"\n";
                 window.grab().save("/tmp/boundfree-unified-layout-failure.png");return fail("layout");
             }

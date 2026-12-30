@@ -26,6 +26,7 @@ struct WaveformSlice {
     QString streamId;
     bool simulated = false;
     bool displayOnly = false;
+    bool processed = false;
 };
 
 struct WaveformDisplayModel {
