@@ -1,5 +1,6 @@
 #include "ui/fluent_controls.h"
 #include "ui/device_workspace.h"
+#include "ui/bf4ch_panel.h"
 #include "acquisition/control/acquisition_view.h"
 #include "ui/waveform_widget.h"
 #include "ui/control_bar.h"
@@ -145,6 +146,20 @@ DeviceWorkspace::DeviceWorkspace(AcquisitionController* controller, I18nService*
     profileNotice_ = new QLabel(listContent); profileNotice_->setWordWrap(true); profileNotice_->setObjectName("deviceProfileNotice"); profileNotice_->setProperty("deviceNotice", true);
     recentLayout_ = new QVBoxLayout; recentLayout_->setSpacing(10);
     listTitle_->hide(); listIntro_->hide(); addHeading_->hide(); list->addWidget(rtPanel);
+    bf4ch_ = new Bf4chPanel(controller_, i18n_, listContent);
+    list->addWidget(bf4ch_);
+    bf4ch_->connectRequested = [this](const QBluetoothDeviceInfo& info) {
+        if (switchBlocked() || controller_->snapshot().connection == DeviceConnectionState::Connected) return;
+        cancelWifiConnection();
+        adapter_ = Adapter::Bf4ch;
+        controller_->connectBf4ch(info);
+    };
+    bf4ch_->testRequested = [this](acquisition::bf4ch::Mode mode) {
+        if (adapter_ != Adapter::Bf4ch || switchBlocked()) return;
+        frozen_ = false; frozenTraces_.clear(); viewEndOffset_ = 0;
+        controller_->startBf4chTest(mode);
+        showLive();
+    };
     connectionAdvancedToggle_ = new QToolButton(listContent); connectionAdvancedToggle_->setObjectName("deviceConnectionAdvanced");
     connectionAdvancedToggle_->setCheckable(true); connectionAdvancedToggle_->setAutoRaise(true); connectionAdvancedToggle_->setFocusPolicy(Qt::StrongFocus); connectionAdvancedToggle_->setToolButtonStyle(Qt::ToolButtonTextBesideIcon); connectionAdvancedToggle_->setArrowType(Qt::RightArrow);
     connectionAdvanced_ = new QWidget(listContent); connectionAdvanced_->setObjectName("deviceConnectionAlternatives"); connectionAdvanced_->hide();
@@ -437,6 +452,7 @@ DeviceWorkspace::DeviceWorkspace(AcquisitionController* controller, I18nService*
             autoStartPending_ = false; ++autoStartGeneration_;
             controller_->disconnectDevice();
         }
+        else if (adapter_ == Adapter::Bf4ch) liveList_->click();
         else if (adapter_ == Adapter::Wifi) {
             const auto it = std::find_if(profiles_.cbegin(), profiles_.cend(), [this](const Profile& p) { return p.id == selectedProfileId_; });
             showWifi(it == profiles_.cend() ? nullptr : &*it);
@@ -451,6 +467,7 @@ DeviceWorkspace::DeviceWorkspace(AcquisitionController* controller, I18nService*
         const auto state = controller_->snapshot();
         if (state.acquisition == DeviceAcquisitionState::Streaming || state.acquisition == DeviceAcquisitionState::Starting)
             controller_->stopAcquisition();
+        else if (adapter_ == Adapter::Bf4ch) liveList_->click();
         else { frozen_ = false; frozenTraces_.clear(); viewEndOffset_ = 0; controller_->startAcquisition(); }
     });
     connect(record_, &QPushButton::clicked, this, [this] {
@@ -1044,6 +1061,7 @@ void DeviceWorkspace::chooseRecordingDirectory() {
     if (!directory.isEmpty()) controller_->startRecording(directory);
 }
 void DeviceWorkspace::retranslateUi() {
+    bf4ch_->retranslateUi();
     openRecording_->setText(text("app.capture.view_recording"));
     viewWindowLabel_->setText(text("app.device.view_window"));
     viewChannelLabel_->setText(text("app.device.view_channels"));
@@ -1117,8 +1135,10 @@ void DeviceWorkspace::refresh(bool forceStatus) {
     }
     if (statusRefresh_.isValid()) statusRefresh_.restart(); else statusRefresh_.start();
     const bool wifi = adapter_ == Adapter::Wifi;
-    const bool tcp = !wifi && source_->currentData().toBool();
-    const bool external = tcp || wifi;
+    const bool ble = adapter_ == Adapter::Bf4ch;
+    bf4ch_->refresh(view, ble);
+    const bool tcp = !wifi && !ble && source_->currentData().toBool();
+    const bool external = tcp || wifi || ble;
     const bool connected = view.connection == DeviceConnectionState::Connected;
     const bool connecting = view.connection == DeviceConnectionState::Connecting;
     const bool idle = view.acquisition == DeviceAcquisitionState::Idle;
@@ -1147,7 +1167,7 @@ void DeviceWorkspace::refresh(bool forceStatus) {
     listNotice_->setText(blocked ? text("app.device.switch_blocked") : QString());
     listNotice_->setVisible(blocked);
     refreshConnectionPage();
-    title_->setText(wifi ? QStringLiteral("RT-BCI") : text("app.device.title"));
+    title_->setText(ble ? text("app.device.ble_title") : wifi ? QStringLiteral("RT-BCI") : text("app.device.title"));
     const auto& exact = view.exactRate;
     const int effectiveRate = external ? (connected && exact.denominator == 1 && exact.numerator <= 2147483647u ?
         static_cast<int>(exact.numerator) : -1) : view.sampleRate;
@@ -1162,7 +1182,9 @@ void DeviceWorkspace::refresh(bool forceStatus) {
     source_->setEnabled(!connected && !connecting && !recordBusy);
     host_->setEnabled(!blocked && !(connected && tcp)); port_->setEnabled(!blocked && !(connected && tcp));
     expectedIdentity_->setEnabled(!blocked && !(connected && tcp));
-    QString deviceText = wifi ? text(connected ? "app.device.wifi_connected" : "app.device.wifi_disconnected") :
+    QString deviceText = ble ? (connected ? view.deviceName + " · " + bf4ch_->modeName() +
+                     QStringLiteral(" · %1 V").arg(view.batteryMillivolts / 1000., 0, 'f', 2) : text("app.device.status_disconnected")) :
+                     wifi ? text(connected ? "app.device.wifi_connected" : "app.device.wifi_disconnected") :
                      tcp ? connected ? text("app.device.tcp_connected", {{"device", view.deviceName}}) : text("app.device.tcp_disconnected") :
                      connected ? text("app.device.simulator_connected") : text("app.device.simulator_disconnected");
     if (wifi && connected) {
@@ -1176,30 +1198,30 @@ void DeviceWorkspace::refresh(bool forceStatus) {
     }
     device_->setText(deviceText); device_->setTextFormat(Qt::PlainText);
     connect_->setText(connecting ? tcp ? text("app.device.cancel_connection") : text("app.device.connecting") :
-                      connected ? text("app.device.disconnect") : wifi ? text("app.device.reconnect") : tcp ? text("app.device.connect_tcp") : text("app.device.connect_simulator"));
+                      connected ? text("app.device.disconnect") : (wifi || ble) ? text("app.device.reconnect") : tcp ? text("app.device.connect_tcp") : text("app.device.connect_simulator"));
     connect_->setEnabled(connecting ? tcp : (!connected ? (!tcp || !host_->text().trimmed().isEmpty()) : ((idle || faulted) && !recordBusy && !configuring)));
     connect_->setToolTip(connect_->isEnabled() ? QString() :
         tcp && !connected && host_->text().trimmed().isEmpty() ? text("app.device.host") :
         configuring ? text("app.device.connecting") : text("app.device.stop_before_disconnect"));
     rate_->setEnabled(connected && idle && !recordBusy && view.canConfigure);
     apply_->setEnabled(connected && idle && !recordBusy && view.canConfigure && dirty);
-    hint_->setText(starting || streaming || stopping ? text("app.device.stop_before_configure") : wifi && !view.configurationVerified ? text("app.device.wifi_config_unverified") :
+    hint_->setText(ble ? text("app.device.ble_intro") : starting || streaming || stopping ? text("app.device.stop_before_configure") : wifi && !view.configurationVerified ? text("app.device.wifi_config_unverified") :
         configuring ? text("app.device.connecting") : dirty && connected ? text("app.device.settings_unapplied") : tcp ?
         text(view.canConfigure ? "app.device.tcp_settings_available" : "app.device.tcp_settings_notice") : text("app.device.simulated_notice"));
     acquire_->setEnabled((connected && idle && !dirty && !recordBusy && !configuring) || starting || streaming);
     acquire_->setText(stopping ? text("app.device.stopping") : starting ? text("app.device.cancel_start") :
-                      streaming && recordBusy ? text("app.device.stop_and_save") : streaming ? text("app.device.stop") : text("app.device.start"));
+                      streaming && recordBusy ? text("app.device.stop_and_save") : streaming ? text("app.device.stop") : text(ble ? "app.device.ble_mode" : "app.device.start"));
     acquire_->setToolTip(acquire_->isEnabled() ? QString() : dirty ? text("app.device.settings_unapplied") :
         finalizing ? text("app.device.record_finalizing") : text("app.device.connect_first"));
     record_->setEnabled((streaming && !finalizing) || opening || recording);
     record_->setText(finalizing ? text("app.device.finalizing") : opening ? text("app.device.cancel_record") :
                      recording ? text("app.device.stop_record") : text("app.device.start_record"));
     record_->setToolTip(record_->isEnabled() ? QString() : text("app.device.start_first"));
-    const char* statusKey = connecting ? "app.device.status_connecting" : !connected ? "app.device.status_disconnected" : starting ? "app.device.status_starting" :
-                        streaming ? (wifi ? "app.device.status_streaming_wifi" : view.simulated ? "app.device.status_streaming" : "app.device.status_streaming_tcp") : stopping ? "app.device.status_stopping" : "app.device.status_idle";
+    const char* statusKey = connecting ? "app.device.status_connecting" : !connected ? "app.device.status_disconnected" : starting ? (ble ? "app.device.ble_starting" : "app.device.status_starting") :
+                        streaming ? (ble ? "app.device.ble_streaming" : wifi ? "app.device.status_streaming_wifi" : view.simulated ? "app.device.status_streaming" : "app.device.status_streaming_tcp") : stopping ? "app.device.status_stopping" : "app.device.status_idle";
     if (view.acquisition == DeviceAcquisitionState::Faulted || view.connection == DeviceConnectionState::Faulted) statusKey = acquisitionFailureStatusKey(view);
     else if (view.connectionPhase == QLatin1String("detecting")) statusKey = "app.device.detecting_channels";
-    const QString statusText = text(statusKey) + (connected && view.totalChannels
+    const QString statusText = text(statusKey) + (ble && (starting || streaming) ? " · " + bf4ch_->modeName() : QString()) + (connected && view.totalChannels
         ? QStringLiteral(" · ") + text("app.device.channel_count", {{"count", static_cast<int>(view.totalChannels)}}) : QString());
     status_->setText(statusText);
     managerState_->setText(statusText);

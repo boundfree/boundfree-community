@@ -25,6 +25,7 @@ class QVBoxLayout;
 
 namespace bf {
 class WaveformWidget;
+class Bf4chPanel;
 
 // Connection editor and live controls. The main window supplies its existing
 // waveform renderer; freezing only the display leaves acquisition/recording running.
@@ -65,7 +66,7 @@ private:
         QString id, name, deviceId, model, lastVerified;
         RtBciWifiOptions options;
     };
-    enum class Adapter { None, Simulator, Tcp, Wifi };
+    enum class Adapter { None, Simulator, Tcp, Wifi, Bf4ch };
     void showDeviceList();
     void showTcp();
     void cancelWifiConnection();
@@ -94,6 +95,7 @@ private:
 
     AcquisitionController* controller_;
     I18nService* i18n_;
+    Bf4chPanel* bf4ch_;
     QTimer* timer_;
     WaveformWidget* traces_;
     bool sharedWaveform_ = false, liveViewActive_ = false, autoStartPending_ = false;

@@ -34,6 +34,7 @@ struct AcquisitionViewSnapshot {
     quint32 configRevision = 0; // Last device-confirmed configuration revision.
     quint64 configCompletion = 0; // Local terminal-operation counter for coalesced notifications.
     quint64 acquisitionCompletion = 0; // Local terminal result, including cleanup or a rejected/recovered request.
+    int batteryMillivolts = 0;
     int sampleRate = 250;
     acquisition::Rate exactRate{250, 1};
     std::size_t totalChannels = 0;

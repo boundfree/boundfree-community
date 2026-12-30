@@ -1533,6 +1533,82 @@ analysis.json</translation>
       <translation>接続をキャンセル</translation>
     </message>
     <message>
+      <source>app.device.ble_title</source>
+      <translation>BF4CH Bluetooth LE</translation>
+    </message>
+    <message>
+      <source>app.device.ble_intro</source>
+      <translation>EEG1・EEG2・EMG のベンチ試験（500 SPS、ゲイン 12×）。接続後に手動で開始します。</translation>
+    </message>
+    <message>
+      <source>app.device.ble_search</source>
+      <translation>デバイスを検索</translation>
+    </message>
+    <message>
+      <source>app.device.ble_cancel</source>
+      <translation>検索を停止</translation>
+    </message>
+    <message>
+      <source>app.device.ble_scanning</source>
+      <translation>近くの BF4CH を検索中…</translation>
+    </message>
+    <message>
+      <source>app.device.ble_empty</source>
+      <translation>BF4CH が見つかりません。電源と他のアプリの接続を確認してください。</translation>
+    </message>
+    <message>
+      <source>app.device.ble_scan_error</source>
+      <translation>検索失敗。Bluetooth とアクセス許可を確認してください（{reason}）。</translation>
+    </message>
+    <message>
+      <source>app.device.ble_disconnect_first</source>
+      <translation>現在のデバイスを切断してから検索してください。</translation>
+    </message>
+    <message>
+      <source>app.device.ble_connect</source>
+      <translation>接続</translation>
+    </message>
+    <message>
+      <source>app.device.ble_mode</source>
+      <translation>試験モードを選択</translation>
+    </message>
+    <message>
+      <source>app.device.ble_short</source>
+      <translation>内部短絡</translation>
+    </message>
+    <message>
+      <source>app.device.ble_square</source>
+      <translation>内部矩形波</translation>
+    </message>
+    <message>
+      <source>app.device.ble_start</source>
+      <translation>試験開始</translation>
+    </message>
+    <message>
+      <source>app.device.ble_safety</source>
+      <translation>ベンチ専用。H1 は空のまま、人や動物に接続しないでください。USB、充電器、書き込み器を外し、独立した電池のみを使用してください。AVDD は自動確認できません。</translation>
+    </message>
+    <message>
+      <source>app.device.ble_confirm</source>
+      <translation>上記条件と起動時の C33 実測値（4.75～5.25 V）を確認済み</translation>
+    </message>
+    <message>
+      <source>app.device.ble_starting</source>
+      <translation>電源と基準電圧を確認中（約 8～16 秒）</translation>
+    </message>
+    <message>
+      <source>app.device.ble_streaming</source>
+      <translation>取得中 · BLE</translation>
+    </message>
+    <message>
+      <source>error.device.bf4ch_failed</source>
+      <translation>BF4CH を続行できません（{reason}）。v4 ファームウェア、電池、USB、待機状態を確認してください。</translation>
+    </message>
+    <message>
+      <source>error.device.bf4ch_unconfirmed</source>
+      <translation>BF4CH の停止を確認できません（{reason}）。取得中の可能性があります。基板の電源を切ってください。</translation>
+    </message>
+    <message>
       <source>app.device.connect_tcp</source>
       <translation>TCP に接続</translation>
     </message>

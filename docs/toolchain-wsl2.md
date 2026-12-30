@@ -3,7 +3,7 @@ title: 本地工具链与构建验证
 doc_type: process
 status: active
 owner: BoundFree
-last_updated: 2026-11-10
+last_updated: 2026-12-30
 ---
 
 # 本地工具链与构建验证
@@ -12,11 +12,11 @@ last_updated: 2026-11-10
 
 ## WSL2 / Linux 开发
 
-依赖 C++17、CMake 3.21+、Qt6 Core/Widgets/Multimedia/Network/LinguistTools；Linux 授权后端还需 OpenSSL。Python 边车依赖在 `sidecar/pyproject.toml`，测试文件格式需安装相应 formats 依赖。
+依赖 C++17、CMake 3.21+、Qt6 Core/Widgets/Multimedia/Network/Bluetooth/LinguistTools（Qt Bluetooth 来自 Qt Connectivity）；Linux 授权后端还需 OpenSSL。Python 边车依赖在 `sidecar/pyproject.toml`，测试文件格式需安装相应 formats 依赖。
 
 Community 的共同 Qt 基线是 **6.8.2**，唯一版本配置为 `config/qt-version.txt`，CMake 默认精确校验，Windows/Linux CI 从同一文件读取版本。Windows 使用 MSVC 2022，WSL 使用 Conda GCC；统一 Qt 版本不表示二进制、媒体后端或系统依赖完全相同。
 
-Linux 侧推荐用独立 Conda 环境提供完整工具链：Qt 6.8.2（含匹配的 Qt Multimedia、FFmpeg 7 LGPL 构建）和基线 Python。环境定义在 `config/qt-wsl-environment.yml`，没有现成环境时按它重建。Python 基线由 `config/python-version.txt` 管理，CI 同时读取 Qt/Python 两个版本文件；托管机器不一定提供每个安全补丁版的安装包（如 Windows 无 3.12.12），CI 按该文件的主次版本（3.12）安装，本地 Conda 环境可以保持精确版本。
+Linux 侧推荐用独立 Conda 环境提供工具链：Qt 6.8.2（含匹配的 Qt Multimedia、FFmpeg 7 LGPL 构建）和基线 Python。环境定义在 `config/qt-wsl-environment.yml`，重建后需确认同一 Qt 安装中包含 Qt6Bluetooth。Debian 的 Qt 6.8.2 可通过 `qt6-connectivity-dev` 提供该模块。Python 基线由 `config/python-version.txt` 管理，CI 同时读取 Qt/Python 两个版本文件；托管机器不一定提供每个安全补丁版的安装包（如 Windows 无 3.12.12），CI 按该文件的主次版本（3.12）安装，本地 Conda 环境可以保持精确版本。
 
 下面的路径变量都换成各自的路径，构建目录可以放在仓库外：
 
@@ -60,7 +60,7 @@ CI 的 Linux 任务额外安装 `ffmpeg` 只作为生成 M6 媒体样本的测�
 
 ## Windows 本地构建
 
-在 Linux/WSL 源码目录开发，通过受保护的单向同步更新 Windows 编译副本，再在 Windows 使用 MSVC 构建。首次在 Linux 源码目录创建本机配置：
+在 Linux/WSL 源码目录开发，通过受保护的单向同步更新 Windows 编译副本，再在 Windows 使用 MSVC 构建。安装匹配版本的 Qt Connectivity，打包时检查 `Qt6Bluetooth.dll` 已部署。首次在 Linux 源码目录创建本机配置：
 
 ```bash
 cp config/windows-dev.example.json config/windows-dev.local.json

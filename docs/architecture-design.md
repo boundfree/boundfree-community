@@ -3,7 +3,7 @@ title: 软件架构
 doc_type: architecture
 status: active
 owner: BoundFree
-last_updated: 2026-11-10
+last_updated: 2026-12-30
 ---
 
 # 软件架构
@@ -51,7 +51,7 @@ flowchart LR
 | --- | --- | --- |
 | `native/src/core/` | 错误类型、版本信息 | 任何业务逻辑 |
 | `native/src/dsp/` | 纯数值：重参考、SOS 滤波、频谱（pocketfft）、白化与 FastICA、分组重建 | Qt 界面、文件读写、线程调度 |
-| `native/src/acquisition/` | 设备采集。基础部分：信号模型（`model/`）、BFSP 编解码（`protocol/`）、传输（`transport/`）、模拟器与 RT-BCI 解码（`adapters/`）、有界缓存与分发（`buffer/`）、采集段身份（`session/`）。协调部分：设备控制器、状态、视图、格式桥接与诊断日志（`control/`）、TCP 与 Wi-Fi 采集源（`sources/`）、原始录制（`recording/`） | 界面控件、文件格式解析 |
+| `native/src/acquisition/` | 设备采集。基础部分：信号模型（`model/`）、BFSP 编解码（`protocol/`）、传输（`transport/`）、模拟器、BF4CH 与 RT-BCI 解码（`adapters/`）、有界缓存与分发（`buffer/`）、采集段身份（`session/`）。协调部分：设备控制器、状态、视图、格式桥接与诊断日志（`control/`）、TCP、Wi-Fi 与 BF4CH BLE 采集源（`sources/`）、原始录制（`recording/`） | 界面控件、文件格式解析 |
 | `native/src/ipc/` | 边车进程的启动、握手、分帧、超时 | 具体文件格式知识 |
 | `native/src/license/` | 许可证校验、机器码、时钟回拨检测、在线激活客户端 | 界面 |
 | `native/src/i18n/` | 翻译加载、区域格式化 | 业务文案的拼接逻辑 |

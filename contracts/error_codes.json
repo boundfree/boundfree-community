@@ -627,6 +627,18 @@
       "description": "The device configuration changed or is unsupported. Read and apply it again."
     },
     {
+      "code": "device.bf4ch_failed",
+      "params": ["reason"],
+      "retryable": false,
+      "description": "BF4CH transport, bench preflight or stream validation failed."
+    },
+    {
+      "code": "device.bf4ch_unconfirmed",
+      "params": ["reason"],
+      "retryable": false,
+      "description": "BF4CH may still be sampling after an interrupted test. Power off the board."
+    },
+    {
       "code": "device.invalid_endpoint",
       "params": [],
       "retryable": false,
