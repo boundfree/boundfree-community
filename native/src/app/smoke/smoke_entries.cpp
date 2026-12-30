@@ -243,11 +243,14 @@ std::optional<int> bf::runCommandLineEntry(int argc, char** argv, const bf::Vers
             window.showFileOpenResult(data);
             const bool beforeToggle = channels->isChecked();
             channels->trigger(); app.processEvents();
-            auto* channelPanel = window.findChild<QWidget*>("eegChannelPanel");
+            auto* parameterPanel = window.findChild<QWidget*>("eegParameterPanel");
             const bool dockToggled = channels->isEnabled() && channels->isChecked() != beforeToggle
-                && channelPanel && channelPanel->isHidden();
+                && parameterPanel && parameterPanel->isHidden() && !channels->isChecked();
             if (!lightApplied || !darkApplied || !emptyViewDisabled || !dockToggled || statusLabels.size() < 2 || !hasIdleStatus) {
-                std::cerr << "smoke-m8-system-ui-failed behavior\n";
+                std::cerr << "smoke-m8-system-ui-failed behavior light=" << lightApplied
+                          << " dark=" << darkApplied << " empty=" << emptyViewDisabled
+                          << " toggle=" << dockToggled << " labels=" << statusLabels.size()
+                          << " idle=" << hasIdleStatus << '\n';
                 return 1;
             }
             std::cout << "smoke-m8-system-ui-ok\n";

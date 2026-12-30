@@ -13,10 +13,14 @@ inline void applyWorkbenchTypography(const QString& locale) {
     }();
     if (family.isEmpty()) return;
 
-    // The application rule reaches native widgets, Fluent widgets with explicit
-    // fonts, and dialogs. Qt supplies fallback glyphs for the CJK characters.
+    // Fluent's popup list mirrors the combo's font on FontChange. Styling the
+    // list independently can recursively reset that font during locale changes.
     const QString style = locale == QStringLiteral("en_US")
-        ? QString() : QStringLiteral("QWidget { font-family: \"%1\"; }").arg(family);
+        ? QString() : QStringLiteral(
+            "QLabel, QAbstractButton, QComboBox, QAbstractSpinBox, QLineEdit, "
+            "QTextEdit, QPlainTextEdit, QMenuBar, QMenu, QTabBar, QGroupBox, "
+            "QStatusBar, QListWidget, QTableView, QTreeView, QHeaderView "
+            "{ font-family: \"%1\"; }").arg(family);
     if (qApp->styleSheet() == style) return;
     qApp->setStyleSheet(style);
     if (!style.isEmpty()) return;
