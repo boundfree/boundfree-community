@@ -1533,6 +1533,82 @@ analysis.json</translation>
       <translation>取消连接</translation>
     </message>
     <message>
+      <source>app.device.ble_title</source>
+      <translation>BF4CH 低频蓝牙</translation>
+    </message>
+    <message>
+      <source>app.device.ble_intro</source>
+      <translation>EEG1、EEG2、EMG 三路台架测试，500 SPS，增益 12×。连接后手动开始。</translation>
+    </message>
+    <message>
+      <source>app.device.ble_search</source>
+      <translation>搜索设备</translation>
+    </message>
+    <message>
+      <source>app.device.ble_cancel</source>
+      <translation>停止搜索</translation>
+    </message>
+    <message>
+      <source>app.device.ble_scanning</source>
+      <translation>正在搜索附近的 BF4CH 设备…</translation>
+    </message>
+    <message>
+      <source>app.device.ble_empty</source>
+      <translation>未找到 BF4CH。请确认设备已上电，且未被其他程序连接。</translation>
+    </message>
+    <message>
+      <source>app.device.ble_scan_error</source>
+      <translation>搜索失败，请检查蓝牙开关和权限（{reason}）。</translation>
+    </message>
+    <message>
+      <source>app.device.ble_disconnect_first</source>
+      <translation>请先断开当前设备，再搜索蓝牙。</translation>
+    </message>
+    <message>
+      <source>app.device.ble_connect</source>
+      <translation>连接设备</translation>
+    </message>
+    <message>
+      <source>app.device.ble_mode</source>
+      <translation>选择测试模式</translation>
+    </message>
+    <message>
+      <source>app.device.ble_short</source>
+      <translation>内部短接</translation>
+    </message>
+    <message>
+      <source>app.device.ble_square</source>
+      <translation>内部方波</translation>
+    </message>
+    <message>
+      <source>app.device.ble_start</source>
+      <translation>开始测试</translation>
+    </message>
+    <message>
+      <source>app.device.ble_safety</source>
+      <translation>仅限台架。H1 空置，不接人或动物。拔掉 USB、充电线和烧录器，仅用独立电池。内部测试无法核验 AVDD。</translation>
+    </message>
+    <message>
+      <source>app.device.ble_confirm</source>
+      <translation>已确认上述条件，且启动时 C33 实测为 4.75–5.25 V</translation>
+    </message>
+    <message>
+      <source>app.device.ble_starting</source>
+      <translation>上电与基准检查（约 8–16 秒）</translation>
+    </message>
+    <message>
+      <source>app.device.ble_streaming</source>
+      <translation>采集中 · 蓝牙</translation>
+    </message>
+    <message>
+      <source>error.device.bf4ch_failed</source>
+      <translation>BF4CH 无法继续（{reason}）。请检查 v4 固件、电池、USB 和设备空闲状态。</translation>
+    </message>
+    <message>
+      <source>error.device.bf4ch_unconfirmed</source>
+      <translation>未确认 BF4CH 停采（{reason}）。板子可能仍在采集，请断开板端电源。</translation>
+    </message>
+    <message>
       <source>app.device.connect_tcp</source>
       <translation>连接 TCP</translation>
     </message>

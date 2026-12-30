@@ -7,6 +7,10 @@
 #include "ui/device_workspace.h"
 #include "ui/waveform_widget.h"
 
+#include "acquisition/transport/bf4ch_ble.h"
+#include <atomic>
+#include <QBluetoothAddress>
+#include <QCheckBox>
 #include <QApplication>
 #include <QComboBox>
 #include <QClipboard>
@@ -245,6 +249,155 @@ with h5py.File(p/'signals.h5','r') as h:
     }
     return true;
 }
+// Exercise the real panel, controller, packet decoder and worker without a radio.
+struct BenchLink {
+    enum Scenario { Normal, Usb, LowBattery, OtherSession, LinkLoss };
+    std::atomic<Scenario> scenario{Normal};
+    std::atomic_int starts{0}, stops{0};
+};
+
+class BenchBle final : public Bf4chBle {
+public:
+    BenchBle(QObject* parent, BenchLink& link) : Bf4chBle(parent), link_(link) {}
+    void open(QBluetoothDeviceInfo info) override {
+        if (info.name() != "BF4CH-DE02") return emit failed("wrong_device");
+        emit ready();
+    }
+    void readStatus() override {
+        QByteArray value = QByteArray::fromHex("040000000101053c0000740e");
+        value.resize(28, 0);
+        value[3] = session_;
+        emit status(value, false); // A queued idle notification must not trigger START.
+        if (link_.scenario == BenchLink::Usb) value[8] = 1;
+        if (link_.scenario == BenchLink::LowBattery) value[11] = 12;
+        emit status(value, true);
+    }
+    void write(QByteArray command) override {
+        if (command == QByteArray::fromHex("02")) {
+            ++link_.stops;
+            state_[1] = 0;
+            state_[16] = 4;
+            emit status(state_, false);
+            auto tail = QByteArray::fromHex("b40001010300000006000000000001000002000003");
+            tail[1] = session_;
+            emit data(tail);
+            return;
+        }
+        const int count = ++link_.starts;
+        if (command != QByteArray::fromHex(count == 1 ? "01010105" : "01010205"))
+            return emit failed("bad_command");
+        state_ = QByteArray::fromHex("040100000101053c0000740e");
+        state_.resize(28, 0);
+        state_[3] = ++session_;
+        state_[5] = command[2];
+        emit status(state_, false);
+        if (link_.scenario == BenchLink::LinkLoss) return emit failed("ble_disconnected");
+        state_[1] = 3;
+        emit status(state_, false);
+        auto packet = QByteArray::fromHex("b400030100000000000000008000007fffff800000"
+                                          "800000800000800000000001ffffff000002");
+        packet[1] = link_.scenario == BenchLink::OtherSession ? session_ + 1 : session_;
+        emit data(packet);
+    }
+private:
+    BenchLink& link_;
+    QByteArray state_;
+    quint8 session_ = 254;
+};
+
+static int testBf4ch(const QString& root, const VersionInfo& version, const QString& shots) {
+    BenchLink link;
+    AcquisitionController c(root, version, nullptr, [&](QObject* p) { return new BenchBle(p, link); });
+    I18nService lang(root);
+    QString message;
+    if (!lang.loadLocale("zh_CN", &message)) return fail("BLE locale", c);
+    DeviceWorkspace ui(&c, &lang);
+    ui.resize(820, 600);
+    ui.show();
+    const auto save = [&](const QString& name) {
+        QApplication::processEvents();
+        return shots.isEmpty() || (QDir().mkpath(shots) && ui.grab().save(QDir(shots).filePath(name)));
+    };
+    auto* scanner = ui.findChild<Bf4chScanner*>();
+    auto* devices = ui.findChild<QComboBox*>("bf4chDevices");
+    auto* connect = ui.findChild<QPushButton*>("bf4chConnect");
+    auto* mode = ui.findChild<QComboBox*>("bf4chMode");
+    auto* confirmed = ui.findChild<QCheckBox*>("bf4chConfirmed");
+    auto* start = ui.findChild<QPushButton*>("bf4chStart");
+    auto* acquire = ui.findChild<QPushButton*>("deviceAcquire");
+    if (!scanner || !devices || !connect || !mode || !confirmed || !start || !acquire)
+        return fail("BLE controls", c);
+    for (int i : {1, 2, 1}) {
+        QBluetoothDeviceInfo info(QBluetoothAddress(0x12340000de00ULL + i), QString("BF4CH-DE0%1").arg(i), 0);
+        info.setRssi(-50 - i);
+        emit scanner->found(info);
+    }
+    emit scanner->finished({});
+    devices->setCurrentIndex(1);
+    if (devices->count() != 2 || !connect->isVisible() || !save("bf4ch-select.png")) return fail("BLE picker", c);
+    const auto connected = [&] { return c.snapshot().connection == DeviceConnectionState::Connected && mode->isVisible(); };
+    const auto faulted = [&] { return c.snapshot().connection == DeviceConnectionState::Faulted; };
+    connect->click();
+    if (!waitUntil(connected) || c.snapshot().batteryMillivolts != 3700 || mode->count() != 2 ||
+        !save("bf4ch-connected.png")) return fail("BLE connect", c);
+    QTemporaryDir recording;
+    if (!recording.isValid()) return fail("BLE recording directory", c);
+    c.startAcquisition();
+    for (int i : {0, 1}) {
+        if (!mode->isVisible() || start->isEnabled() || confirmed->isChecked() || link.starts != i)
+            return fail("BLE explicit confirmation", c);
+        mode->setCurrentIndex(i);
+        confirmed->click();
+        start->click();
+        if (!waitUntil([&] { return c.snapshot().acquisition == DeviceAcquisitionState::Streaming && acquire->isEnabled(); }))
+            return fail("BLE start", c);
+        const auto v = c.snapshot();
+        if (v.samples != 2 || v.missingSamples != 1 || v.traces.size() != 3 ||
+            v.traces[0].points.size() != 2 || !v.traces[0].points[1].gapBefore ||
+            v.traces[0].points[0].value != -375000 || v.traces[1].points[0].value < 374999 ||
+            v.traces[2].points[0].value != -375000) return fail("BLE signed samples and gap", c);
+        if (i == 1) {
+            c.startRecording(recording.path());
+            if (!waitUntil([&] { return c.snapshot().recording.state == CaptureRecordState::Recording; }, 20000))
+                return fail("BLE start recording", c);
+        }
+        acquire->click();
+        if (!waitUntil([&] { return !c.hasActiveTasks() && acquire->isEnabled(); }, 20000) ||
+            c.snapshot().samples != 3 || c.snapshot().missingSamples != 1 || link.stops != i + 1)
+            return fail("BLE stop and final packet", c);
+        if (i == 1) {
+            const auto saved = c.snapshot().recording;
+            if (saved.state != CaptureRecordState::Saved || saved.writtenSamples != 1)
+                return fail("BLE tail recording", c);
+            SidecarClient verifier(root);
+            if (!verifier.startAndHello(version, 10000).ok ||
+                verifier.request("capture_inspect", {{"path", saved.path}}, 10000).result.value("verification").toString() != "ok")
+                return fail("BLE recording readback", c);
+        }
+        acquire->click();
+        if (!waitUntil(connected)) return fail("BLE return to mode selector", c);
+    }
+    for (auto scenario : {BenchLink::Usb, BenchLink::LowBattery, BenchLink::OtherSession, BenchLink::LinkLoss}) {
+        link.scenario = scenario;
+        confirmed->click();
+        start->click();
+        if (!waitUntil(faulted)) return fail("BLE error", c);
+        if (scenario == BenchLink::LinkLoss) {
+            if (c.snapshot().error.code != "device.bf4ch_unconfirmed") return fail("BLE uncertain stop", c);
+            break;
+        }
+        if (c.snapshot().error.code != "device.bf4ch_failed" ||
+            (scenario == BenchLink::OtherSession ? link.stops != 3 : link.starts != 2))
+            return fail("BLE preflight or foreign packet", c);
+        link.scenario = BenchLink::Normal;
+        ui.openConnections();
+        connect->click();
+        if (!waitUntil(connected)) return fail("BLE reconnect", c);
+    }
+    qInfo("PASS BF4CH selection, preflight, mode commands, gap, tail, session rollover and fault handling");
+    return 0;
+}
+
 int main(int argc, char** argv) {
     QApplication app(argc, argv);
     if (argc < 2 || argc > 3) { qCritical("expected repo root and optional screenshot directory or --view-only"); return 1; }
@@ -283,6 +436,7 @@ int main(int argc, char** argv) {
     if (!VersionService(root).load(&version, &message)) { qCritical("version: %s", qPrintable(message)); return 1; }
     I18nService i18n(root);
     if (!i18n.loadLocale("en_US", &message)) { qCritical("i18n: %s", qPrintable(message)); return 1; }
+    if (testBf4ch(root, version, argc == 3 ? QString::fromLocal8Bit(argv[2]) : QString())) return 1;
     AcquisitionController controller(root, version);
     QString revealedLog; QObject::connect(&controller, &AcquisitionController::logLocationRequested, &controller, [&](const QString& path) { revealedLog = path; });
     QStackedWidget stack;

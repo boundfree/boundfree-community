@@ -5,6 +5,7 @@ target_link_libraries(bf_signal PUBLIC Threads::Threads)
 set_target_properties(bf_signal PROPERTIES AUTOMOC OFF AUTORCC OFF)
 
 add_library(bf_acquisition STATIC
+    adapters/bf4ch_decoder.cpp
     adapters/simulator.cpp
     adapters/rt_bci_decoder.cpp
     buffer/signal_hub.cpp
@@ -22,8 +23,12 @@ add_library(bf_protocol STATIC
 target_include_directories(bf_protocol PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/..")
 target_link_libraries(bf_protocol PUBLIC Qt6::Core)
 
-add_library(bf_transport STATIC transport/bfsp_tcp_client.cpp transport/bfsp_tcp_client.h)
-target_link_libraries(bf_transport PUBLIC bf_protocol Qt6::Network)
+add_library(bf_transport STATIC transport/bf4ch_ble.cpp transport/bf4ch_ble.h
+    transport/bfsp_tcp_client.cpp transport/bfsp_tcp_client.h)
+target_link_libraries(bf_transport PUBLIC bf_protocol Qt6::Network Qt6::Bluetooth)
+if(WIN32)
+    target_link_libraries(bf_transport PRIVATE ole32)
+endif()
 
 option(BFSP_ENABLE_SERIALPORT "Enable BFSP serial transport when Qt SerialPort is installed" ON)
 if(BFSP_ENABLE_SERIALPORT)
@@ -59,6 +64,8 @@ add_library(bf_device_ui STATIC
     control/acquisition_controller.h
     control/acquisition_state.h
     control/acquisition_source.h
+    sources/acquisition_bf4ch_source.cpp
+    sources/acquisition_bf4ch_source.h
     sources/acquisition_wifi_source.cpp
     sources/acquisition_wifi_source.h
     sources/acquisition_tcp_source.cpp
@@ -67,6 +74,8 @@ add_library(bf_device_ui STATIC
     control/acquisition_view.h
     recording/capture_recorder.cpp
     recording/capture_recorder.h
+    ../ui/bf4ch_panel.cpp
+    ../ui/bf4ch_panel.h
     ../ui/device_workspace.cpp
     ../ui/device_workspace.h
 )

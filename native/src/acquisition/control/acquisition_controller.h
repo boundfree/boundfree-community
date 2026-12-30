@@ -1,6 +1,7 @@
 #pragma once
 
 #include "acquisition/control/acquisition_state.h"
+#include "acquisition/sources/acquisition_bf4ch_source.h"
 #include "render/signal_processor.h"
 #include <QJsonArray>
 #include <mutex>
@@ -24,7 +25,8 @@ struct RtBciWifiOptions;
 class AcquisitionController final : public QObject {
     Q_OBJECT
 public:
-    AcquisitionController(QString repoRoot, VersionInfo version, QObject* parent = nullptr);
+    AcquisitionController(QString repoRoot, VersionInfo version, QObject* parent = nullptr,
+                          AcquisitionBf4chSource::Factory bleFactory = {});
     ~AcquisitionController() override;
 
     AcquisitionViewSnapshot snapshot() const;
@@ -32,6 +34,8 @@ public:
     QString diagnosticLogPath() const;
     void requestOpenLogs();
     void connectSimulator();
+    void connectBf4ch(const QBluetoothDeviceInfo& info);
+    void startBf4chTest(acquisition::bf4ch::Mode mode);
     void connectTcp(const QString& host, quint16 port, const QString& expectedDeviceId = {});
     void connectWifi(const RtBciWifiOptions& options);
     void disconnectDevice();
@@ -65,6 +69,7 @@ private:
     std::shared_ptr<State> state_;
     CaptureRecorder* recorder_ = nullptr;
     AcquisitionTcpSource* tcpSource_ = nullptr;
+    AcquisitionBf4chSource* bf4chSource_ = nullptr;
     AcquisitionWifiSource* wifiSource_ = nullptr;
     AcquisitionSource* activeSource_ = nullptr;
     bool sourceOpenPending_ = false;

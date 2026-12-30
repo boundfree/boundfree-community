@@ -56,12 +56,12 @@ jobs:
         run: |
           sudo apt-get update
           # ffmpeg 只给测试用 (M6 媒体样本生成), 不进打包依赖, 也不改变产品链接的 FFmpeg。
-          sudo apt-get install -y ninja-build libssl-dev libegl1 libopengl0 libgl1 libpulse0 libxkbcommon-x11-0 libxcb-cursor0 libxcb-icccm4 libxcb-keysyms1 libxcb-shape0 libxcb-xinerama0 libxcb-image0 libxcb-render-util0 libasound2t64 libgstreamer1.0-0 libgstreamer-plugins-base1.0-0 ffmpeg
+          sudo apt-get install -y ninja-build libbluetooth3 libssl-dev libegl1 libopengl0 libgl1 libpulse0 libxkbcommon-x11-0 libxcb-cursor0 libxcb-icccm4 libxcb-keysyms1 libxcb-shape0 libxcb-xinerama0 libxcb-image0 libxcb-render-util0 libasound2t64 libgstreamer1.0-0 libgstreamer-plugins-base1.0-0 ffmpeg
       - uses: jurplel/install-qt-action@a9c63c7c123f3069cff414e7e482d95dfa9d8125 # v4
         with:
           setup-python: false
           version: ${{ steps.toolchain-baseline.outputs.qt }}
-          modules: qtmultimedia qtshadertools
+          modules: qtmultimedia qtshadertools qtconnectivity
           cache: true
       - name: Install Python build and test dependencies
         shell: bash

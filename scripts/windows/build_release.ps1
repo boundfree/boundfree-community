@@ -284,6 +284,9 @@ try {
         $env:VCINSTALLDIR = $PreviousVcInstallDir
     }
 }
+if (-not (Test-Path -LiteralPath (Join-Path $StageDir "Qt6Bluetooth.dll") -PathType Leaf)) {
+    throw "windeployqt did not stage Qt6Bluetooth.dll. Check the Qt Connectivity installation."
+}
 $VcRedistPath = Join-Path $StageDir "vc_redist.x64.exe"
 if (-not (Test-Path -LiteralPath $VcRedistPath -PathType Leaf)) {
     throw "windeployqt did not stage vc_redist.x64.exe. Check the Visual Studio C++ workload and VCINSTALLDIR."

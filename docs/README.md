@@ -3,7 +3,7 @@ title: 文档索引
 doc_type: index
 status: active
 owner: BoundFree
-last_updated: 2026-11-10
+last_updated: 2026-12-30
 ---
 
 # 文档索引
@@ -15,7 +15,7 @@ last_updated: 2026-11-10
 | 要做什么 | 文档 |
 | --- | --- |
 | 打开数据文件、浏览波形、滤波、频谱分析、导出、脑电/眼电/肌电分离 | [analysis-guide.md](analysis-guide.md) |
-| 连接设备（模拟器、BFSP、RT-BCI）、实时查看、原始录制、设备连续 ICA | [device-acquisition.md](device-acquisition.md) |
+| 连接设备（模拟器、BFSP、BF4CH 低频蓝牙、RT-BCI）、实时查看、原始录制、设备连续 ICA | [device-acquisition.md](device-acquisition.md) |
 
 ## 理解和修改代码
 

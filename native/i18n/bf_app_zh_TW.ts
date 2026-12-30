@@ -1533,6 +1533,82 @@ analysis.json</translation>
       <translation>取消連接</translation>
     </message>
     <message>
+      <source>app.device.ble_title</source>
+      <translation>BF4CH 低頻藍牙</translation>
+    </message>
+    <message>
+      <source>app.device.ble_intro</source>
+      <translation>EEG1、EEG2、EMG 三路臺架測試，500 SPS，增益 12×。連線後手動開始。</translation>
+    </message>
+    <message>
+      <source>app.device.ble_search</source>
+      <translation>搜尋裝置</translation>
+    </message>
+    <message>
+      <source>app.device.ble_cancel</source>
+      <translation>停止搜尋</translation>
+    </message>
+    <message>
+      <source>app.device.ble_scanning</source>
+      <translation>正在搜尋附近的 BF4CH 裝置…</translation>
+    </message>
+    <message>
+      <source>app.device.ble_empty</source>
+      <translation>找不到 BF4CH。請確認裝置已供電，且未被其他程式連線。</translation>
+    </message>
+    <message>
+      <source>app.device.ble_scan_error</source>
+      <translation>搜尋失敗，請檢查藍牙開關和權限（{reason}）。</translation>
+    </message>
+    <message>
+      <source>app.device.ble_disconnect_first</source>
+      <translation>請先中斷目前裝置的連線，再搜尋藍牙。</translation>
+    </message>
+    <message>
+      <source>app.device.ble_connect</source>
+      <translation>連線裝置</translation>
+    </message>
+    <message>
+      <source>app.device.ble_mode</source>
+      <translation>選擇測試模式</translation>
+    </message>
+    <message>
+      <source>app.device.ble_short</source>
+      <translation>內部短接</translation>
+    </message>
+    <message>
+      <source>app.device.ble_square</source>
+      <translation>內部方波</translation>
+    </message>
+    <message>
+      <source>app.device.ble_start</source>
+      <translation>開始測試</translation>
+    </message>
+    <message>
+      <source>app.device.ble_safety</source>
+      <translation>僅限臺架。H1 空置，不接人或動物。拔掉 USB、充電線和燒錄器，僅用獨立電池。內部測試無法驗證 AVDD。</translation>
+    </message>
+    <message>
+      <source>app.device.ble_confirm</source>
+      <translation>已確認上述條件，且啟動時 C33 實測為 4.75–5.25 V</translation>
+    </message>
+    <message>
+      <source>app.device.ble_starting</source>
+      <translation>上電與基準檢查（約 8–16 秒）</translation>
+    </message>
+    <message>
+      <source>app.device.ble_streaming</source>
+      <translation>採集中 · 藍牙</translation>
+    </message>
+    <message>
+      <source>error.device.bf4ch_failed</source>
+      <translation>BF4CH 無法繼續（{reason}）。請檢查 v4 韌體、電池、USB 和裝置閒置狀態。</translation>
+    </message>
+    <message>
+      <source>error.device.bf4ch_unconfirmed</source>
+      <translation>未確認 BF4CH 停採（{reason}）。裝置可能仍在採集，請中斷板端電源。</translation>
+    </message>
+    <message>
       <source>app.device.connect_tcp</source>
       <translation>連接 TCP</translation>
     </message>

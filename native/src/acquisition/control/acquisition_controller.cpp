@@ -72,8 +72,10 @@ struct AcquisitionController::State {
     bool shutdownFailed = false;
 };
 
-AcquisitionController::AcquisitionController(QString repoRoot, VersionInfo version, QObject* parent)
+AcquisitionController::AcquisitionController(QString repoRoot, VersionInfo version, QObject* parent,
+                                             AcquisitionBf4chSource::Factory bleFactory)
     : QObject(parent), state_(std::make_shared<State>()) {
+    bf4chSource_ = new AcquisitionBf4chSource(this, std::move(bleFactory));
     tcpSource_ = new AcquisitionTcpSource(version, this);
     wifiSource_ = new AcquisitionWifiSource(this);
     recorder_ = new CaptureRecorder(std::move(repoRoot), std::move(version), this);
@@ -105,7 +107,8 @@ AcquisitionController::AcquisitionController(QString repoRoot, VersionInfo versi
         const auto path = snapshot().diagnosticLogPath;
         if (!path.isEmpty()) lastDiagnosticLogPath_ = path;
     });
-    for (auto* source : {static_cast<AcquisitionSource*>(tcpSource_), static_cast<AcquisitionSource*>(wifiSource_)}) {
+    for (auto* source : {static_cast<AcquisitionSource*>(tcpSource_), static_cast<AcquisitionSource*>(wifiSource_),
+                         static_cast<AcquisitionSource*>(bf4chSource_)}) {
         connect(source, &AcquisitionSource::stateChanged, this, [this, source] {
             if (activeSource_ != source) return;
             const auto view = source->snapshot();
@@ -280,6 +283,7 @@ AcquisitionController::AcquisitionController(QString repoRoot, VersionInfo versi
 
 AcquisitionController::~AcquisitionController() {
     recorder_->stop(true);
+    bf4chSource_->close();
     tcpSource_->close();
     wifiSource_->close();
     { std::lock_guard<std::mutex> lock(state_->mutex); state_->command = Command::Exit; }
@@ -354,6 +358,23 @@ void AcquisitionController::connectTcp(const QString& host, quint16 port, const 
     tcpSource_->open(host.trimmed(), port, expectedDeviceId.trimmed());
     emit stateChanged();
 }
+void AcquisitionController::connectBf4ch(const QBluetoothDeviceInfo& info) {
+    if (!info.isValid() || !info.name().startsWith("BF4CH-") || !selectSource(bf4chSource_)) return;
+    cancelSignalWindow();
+    bf4chSource_->open(info);
+    emit stateChanged();
+}
+void AcquisitionController::startBf4chTest(acquisition::bf4ch::Mode mode) {
+    const auto view = snapshot();
+    if (activeSource_ != bf4chSource_ || view.connection != DeviceConnectionState::Connected ||
+        view.acquisition != DeviceAcquisitionState::Idle || hasActiveTasks()) return;
+    cancelSignalWindow();
+    recorder_->clearResult();
+    sourceStartCompletion_ = view.acquisitionCompletion;
+    sourceStartPending_ = true;
+    bf4chSource_->startTest(mode);
+    emit stateChanged();
+}
 void AcquisitionController::connectWifi(const RtBciWifiOptions& options) {
     cancelSignalWindow();
     if (!selectSource(wifiSource_)) return;
@@ -403,6 +424,7 @@ void AcquisitionController::configureSampleRate(int rate) {
     configureSimulator(rate);
 }
 void AcquisitionController::startAcquisition() {
+    if (activeSource_ == bf4chSource_) return;
     cancelSignalWindow();
     if (activeSource_) {
         const auto view = snapshot();

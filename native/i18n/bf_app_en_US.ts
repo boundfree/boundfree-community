@@ -1533,6 +1533,82 @@ analysis.json</translation>
       <translation>Cancel connection</translation>
     </message>
     <message>
+      <source>app.device.ble_title</source>
+      <translation>BF4CH Bluetooth LE</translation>
+    </message>
+    <message>
+      <source>app.device.ble_intro</source>
+      <translation>EEG1, EEG2 and EMG bench tests at 500 SPS, gain 12×. Start manually after connecting.</translation>
+    </message>
+    <message>
+      <source>app.device.ble_search</source>
+      <translation>Search devices</translation>
+    </message>
+    <message>
+      <source>app.device.ble_cancel</source>
+      <translation>Stop search</translation>
+    </message>
+    <message>
+      <source>app.device.ble_scanning</source>
+      <translation>Searching for nearby BF4CH devices…</translation>
+    </message>
+    <message>
+      <source>app.device.ble_empty</source>
+      <translation>No BF4CH found. Check power and close other apps connected to the board.</translation>
+    </message>
+    <message>
+      <source>app.device.ble_scan_error</source>
+      <translation>Search failed. Check Bluetooth and permissions ({reason}).</translation>
+    </message>
+    <message>
+      <source>app.device.ble_disconnect_first</source>
+      <translation>Disconnect the current device before searching.</translation>
+    </message>
+    <message>
+      <source>app.device.ble_connect</source>
+      <translation>Connect</translation>
+    </message>
+    <message>
+      <source>app.device.ble_mode</source>
+      <translation>Select test mode</translation>
+    </message>
+    <message>
+      <source>app.device.ble_short</source>
+      <translation>Internal short</translation>
+    </message>
+    <message>
+      <source>app.device.ble_square</source>
+      <translation>Internal square wave</translation>
+    </message>
+    <message>
+      <source>app.device.ble_start</source>
+      <translation>Start test</translation>
+    </message>
+    <message>
+      <source>app.device.ble_safety</source>
+      <translation>Bench only. Leave H1 empty. No human or animal connections. Unplug USB, charger and programmer. Use an independent battery. AVDD cannot be verified automatically.</translation>
+    </message>
+    <message>
+      <source>app.device.ble_confirm</source>
+      <translation>Setup confirmed and C33 measured at 4.75–5.25 V during startup</translation>
+    </message>
+    <message>
+      <source>app.device.ble_starting</source>
+      <translation>Checking reference (8–16 s)</translation>
+    </message>
+    <message>
+      <source>app.device.ble_streaming</source>
+      <translation>Streaming · BLE</translation>
+    </message>
+    <message>
+      <source>error.device.bf4ch_failed</source>
+      <translation>BF4CH stopped ({reason}). Check v4 firmware, battery, USB and idle state.</translation>
+    </message>
+    <message>
+      <source>error.device.bf4ch_unconfirmed</source>
+      <translation>BF4CH stop not confirmed ({reason}). The board may still be sampling. Power it off.</translation>
+    </message>
+    <message>
       <source>app.device.connect_tcp</source>
       <translation>Connect TCP</translation>
     </message>
